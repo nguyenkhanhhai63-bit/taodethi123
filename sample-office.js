@@ -23,7 +23,7 @@ function defaultSampleLayout() {
   signBox: 'none',            // 'none' | '2col' | '3col'
   signTitles: ['Người ra đề', 'Tổ trưởng chuyên môn', 'Ban Giám hiệu duyệt'],
   answerSheet: false,
-  endMark: '— THE END —',
+  endMark: '— HẾT —',
   watermark: '',
   pageBorder: 'none',         // 'none' | 'single' | 'double'
   fontFamily: 'Times New Roman',
@@ -32,7 +32,7 @@ function defaultSampleLayout() {
   marginPreset: 'exam',       // 'exam' | 'official' | 'wide'
   twoCol: false,
   choiceCols: 'auto',         // 'auto' | '4' | '2' | '1'
-  qPrefix: 'Question',        // 'Question' | 'Câu' | 'num'
+  qPrefix: 'Câu',             // 'Question' | 'Câu' | 'num'
   showPoints: false,
   mcPoints: 7,
   openPoints: 3
@@ -111,7 +111,9 @@ function applyOfficePreset(id) {
  const keepLogo = exam.sample.layout?.logoData
   ? { logoData: exam.sample.layout.logoData, logoW: exam.sample.layout.logoW, logoH: exam.sample.layout.logoH }
   : {};
- exam.sample.layout = { ...defaultSampleLayout(), ...clone(p.layout), ...keepLogo, presetId: p.id };
+ const isEn = isEnglishSubject(exam.subject);
+ const langKeep = p.id === 'default' && isEn ? { qPrefix: 'Question', endMark: '— THE END —' } : {};
+ exam.sample.layout = { ...defaultSampleLayout(), ...clone(p.layout), ...langKeep, ...keepLogo, presetId: p.id };
  render();
  notify('Đã áp dụng mẫu định dạng “' + p.name + '”.');
 }

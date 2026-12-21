@@ -44,12 +44,17 @@ function setupTemplate(){
  $('#setup').classList.toggle('mid-controls',on);
  $('#paper').classList.toggle('mid-paper',on);
  $('#exportList').classList.toggle('mid-exports',on);
- $('#builder h1').textContent=exam.sample?'File đề mẫu · Đảo đề & Văn phòng':on?'Giữa kỳ II · Tiếng Anh '+exam.g:'Đề tùy chỉnh · Tiếng Anh '+exam.g;
- if($('#setupTitle'))$('#setupTitle').textContent=exam.sample?'Studio đề mẫu':'Cấu hình đề thi';
+ $('#builder h1').textContent=exam.sample?(exam.subject?'Văn phòng · '+exam.subject:'Văn phòng · Đa môn'):on?'Tiếng Anh '+exam.g+' · Giữa kỳ II':'Tiếng Anh '+exam.g+' · Đề tùy chỉnh';
+ if($('#setupTitle'))$('#setupTitle').textContent=exam.sample?'Văn phòng & Đảo đề':'Cấu hình Tiếng Anh';
+ if($('#shareOfficeBtn'))$('#shareOfficeBtn').hidden=!exam.sample;
  const badgeEl=$('#docBadge');
  if(badgeEl){
   badgeEl.hidden=empty||!exam.qs?.length;
-  if(!badgeEl.hidden)badgeEl.textContent=exam.qs.length+' câu · '+exam.mins+' phút · Mã '+exam.code;
+  if(!badgeEl.hidden)badgeEl.textContent=(exam.sample&&exam.subject?exam.subject+' · ':'')+exam.qs.length+' câu · '+exam.mins+' phút · Mã '+exam.code;
+ }
+ if(route()==='builder'){
+  const activeTab=exam.sample?'van-phong':'tao-de';
+  $$('nav a').forEach(a=>{const active=a.dataset.page===activeTab;a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  }
  $('#exportList [data-do=docx]').hidden=on;
  $('#exportList [data-do=print]').hidden=on;
@@ -249,8 +254,8 @@ function midPrint(key){
 function midHelp(){
  modal('Mẫu giữa kỳ II lớp '+exam.g,'<ol class="guide"><li>Chọn THCS (lớp 6–9) hoặc THPT (lớp 10–12). Mỗi lớp có sáu bộ bài và bản nháp riêng trên trình duyệt này.</li><li>Chọn phần bên trái để đến bài đọc, câu hỏi hoặc đoạn văn. Bấm vào nội dung trên đề để chỉnh sửa.</li><li>'+(exam.focus?'Đề gồm 10 câu ngữ pháp, 16 câu đọc hiểu, 2 câu sắp xếp và bài viết về lợi ích của một phát minh. Độ dài ':'Đề gồm 24 câu trắc nghiệm, 4 câu viết lại và 1 bài viết ')+writingSize(exam.g)+' từ. Có thể ẩn nhãn nhận biết (NB), thông hiểu (TH), vận dụng (VD).</li><li><b>Tạo đề mới</b> ưu tiên nội dung chưa dùng trong lượt hiện tại. Sau khi hết sáu bộ, hệ thống phối lại các phần theo thứ tự mới. Dùng nút đổi cạnh từng phần để xem và chọn bài khác. Muốn giữ nguyên nội dung, dùng <b>Đảo đáp án, giữ câu hỏi</b>. Cả hai thao tác đều tạo mã đề mới.</li><li>Chọn <b>Đáp án</b> để xem đáp án tô vàng. Trang cuối có gợi ý chấm và bài viết mẫu.</li><li>Khi xuất, chọn đúng bản học sinh hoặc giáo viên. Kiểm tra phân trang sau khi sửa nội dung dài.</li></ol>',null,null,'',true)
 }
-function midHandle(action,i){
- if(exam.sample&&sampleHandle(action,i))return true;
+function midHandle(action,i,rawVal){
+ if(exam.sample&&sampleHandle(action,i,rawVal))return true;
  if(exam.byUnit&&scopedAction(action,i))return true;
  switch(action){
   case 'midGrade':
@@ -284,7 +289,7 @@ function bindMid(){
  function switchMode(mode){
    if(mode==='sample'){
     exam=readSampleDraft();answerTab=false;zoom=100;
-    history.replaceState(null,'','#de-mau');render(true);
+    history.replaceState(null,'','#van-phong');render(true);
     return;
    }
    if(mode==='outline'){syncTemplateSelect();openOutline();return}
@@ -295,7 +300,7 @@ function bindMid(){
  $('#templateSelect').onchange=ev=>switchMode(ev.target.value);
  $$('.mode-pills [data-mode]').forEach(btn=>btn.onclick=()=>switchMode(btn.dataset.mode));
  document.addEventListener('change',ev=>{if(ev.target.id==='midLevels'){exam.levels=ev.target.checked;render()}});
- if(location.hash==='#de-mau'||get('lastMode','mid')==='sample'){exam=readSampleDraft();answerTab=false;zoom=100}
- else if(linkedGrade()||get('lastMode','mid')==='mid'||!exam)templateMode(true,linkedGrade()||lastMidGrade())
+ if(location.hash==='#van-phong'||location.hash==='#de-mau'||(!location.hash&&get('lastMode','sample')==='sample')){exam=readSampleDraft();answerTab=false;zoom=100}
+ else if(linkedGrade()||get('lastMode','sample')==='mid'||!exam)templateMode(true,linkedGrade()||lastMidGrade())
 }
 

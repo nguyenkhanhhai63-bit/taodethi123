@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#5b46e8">
-<title>EngTest · Studio tạo đề &amp; xử lý đề thi</title>
+<title>EngTest · Văn phòng Tạo đề &amp; Đảo đề Đa môn</title>
 <link rel="icon" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=2.0">
+<link rel="stylesheet" href="style.css?v=2.1">
 <link rel="stylesheet" href="midterm.css?v=2.0">
 <link rel="stylesheet" href="outline.css?v=2.0">
-<link rel="stylesheet" href="sample.css?v=2.0">
+<link rel="stylesheet" href="sample.css?v=2.1">
 <script defer src="reading-source.js?v=2.0"></script>
 <script defer src="external-readings.js"></script>
 <script defer src="unit-readings.js"></script>
@@ -19,11 +19,11 @@
 <script defer src="junior-8.js"></script>
 <script defer src="junior-9.js"></script>
 <script defer src="junior-units.js"></script>
-<script defer src="export.js?v=2.0"></script><script defer src="midterm-10.js"></script><script defer src="midterm-12.js"></script><script defer src="extra-10.js"></script><script defer src="extra-11.js"></script><script defer src="extra-12.js"></script><script defer src="midterm-data.js?v=2.0"></script><script defer src="focus.js?v=2.0"></script>
+<script defer src="export.js?v=2.1"></script><script defer src="midterm-10.js"></script><script defer src="midterm-12.js"></script><script defer src="extra-10.js"></script><script defer src="extra-11.js"></script><script defer src="extra-12.js"></script><script defer src="midterm-data.js?v=2.0"></script><script defer src="focus.js?v=2.0"></script>
 <script defer src="focus-10.js"></script>
 <script defer src="focus-11.js"></script>
 <script defer src="focus-12.js"></script>
-<script defer src="midterm-doc.js?v=2.0"></script><script defer src="midterm.js?v=2.0"></script><script defer src="mid-library.js?v=2.0"></script><script defer src="unit-language.js"></script>
+<script defer src="midterm-doc.js?v=2.0"></script><script defer src="midterm.js?v=2.1"></script><script defer src="mid-library.js?v=2.0"></script><script defer src="unit-language.js"></script>
 <script defer src="unit-junior.js"></script>
 <script defer src="unit-mid.js"></script>
 <script defer src="reading-sets.js"></script>
@@ -32,16 +32,17 @@
 <script defer src="outline-parse.js"></script>
 <script defer src="outline-exam.js"></script>
 <script defer src="outline-ui.js"></script>
-<script defer src="sample-office.js?v=2.0"></script>
-<script defer src="sample-exam.js?v=2.0"></script>
-<script defer src="app.js?v=2.0"></script>
+<script defer src="sample-office.js?v=2.1"></script>
+<script defer src="sample-exam.js?v=2.1"></script>
+<script defer src="app.js?v=2.1"></script>
 </head>
 <body>
 <header class="site-head">
  <div class="wrap head-inner">
-  <a href="#tao-de" class="brand"><img src="logo.svg" width="32" height="32" alt="">Eng<span>Test</span><em class="ver-pill">v2.0</em></a>
+  <a href="#van-phong" class="brand"><img src="logo.svg" width="32" height="32" alt="">Eng<span>Test</span><em class="ver-pill">v2.1</em></a>
   <nav aria-label="Menu chính">
-   <a href="#tao-de" data-page="tao-de"><i data-i="squarePen"></i>Soạn đề</a>
+   <a href="#van-phong" data-page="van-phong"><i data-i="swap"></i>Văn phòng · Đa môn</a>
+   <a href="#tao-de" data-page="tao-de"><i data-i="squarePen"></i>Tiếng Anh 6–12</a>
    <a href="#kho-de" data-page="kho-de"><i data-i="folder"></i>Kho đề</a>
    <a href="#cau-hoi" data-page="cau-hoi"><i data-i="library"></i>Ngân hàng</a>
   </nav>
@@ -83,13 +84,16 @@
  <section id="sourcePage" hidden></section>
  <section id="builder">
   <div class="mode-strip">
-   <div class="mode-pills" role="tablist" aria-label="Chế độ tạo đề">
-    <button type="button" role="tab" data-mode="scoped" aria-selected="false"><i data-i="book"></i>Theo Unit</button>
-    <button type="button" role="tab" data-mode="outline" aria-selected="false"><i data-i="file"></i>Theo đề cương</button>
-    <button type="button" role="tab" data-mode="mid" aria-selected="false"><i data-i="list"></i>Đề soạn sẵn</button>
-    <button type="button" role="tab" data-mode="sample" aria-selected="false"><i data-i="swap"></i>File đề mẫu · Đảo đề</button>
+   <div class="mode-pills" id="engModes" role="tablist" aria-label="Chế độ tạo đề">
+    <button type="button" role="tab" data-mode="sample" aria-selected="false"><i data-i="swap"></i>Văn phòng · Đa môn</button>
+    <button type="button" role="tab" data-mode="scoped" aria-selected="false"><i data-i="book"></i>TA · Theo Unit</button>
+    <button type="button" role="tab" data-mode="outline" aria-selected="false"><i data-i="file"></i>TA · Theo đề cương</button>
+    <button type="button" role="tab" data-mode="mid" aria-selected="false"><i data-i="list"></i>TA · Đề soạn sẵn</button>
    </div>
-   <h1 class="mode-caption" id="docHeading">Tạo đề thi tiếng Anh</h1>
+   <div class="mode-right">
+    <h1 class="mode-caption" id="docHeading">Văn phòng Tạo đề &amp; Đảo đề Đa môn</h1>
+    <button type="button" class="btn sm" id="shareOfficeBtn" data-do="shareOffice" title="Sao chép liên kết công cụ Văn phòng để chia sẻ cho mọi môn học" hidden><i data-i="swap"></i>Chia sẻ link</button>
+   </div>
    <select id="templateSelect" hidden aria-hidden="true">
     <option value="scoped">Giữa kỳ II · Chọn Unit</option>
     <option value="outline">Giữa kỳ II · Theo đề cương</option>

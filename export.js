@@ -98,6 +98,8 @@ function wordPackage(body,foot,xml,ns,rel,pack,urls=[],head='',media=null){
 }
 function downloadDoc(e,key){
  const blob=new Blob([makeDocument(e,key)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
- let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=e.sample?('De-mau-'+e.code+(key?'-Giao-vien':'-Hoc-sinh')+'.docx'):e.mid?('E'+e.g+'-Giua-Ky-II-'+e.code+(key?'-Giao-vien':'-Hoc-sinh')+'.docx'):'De-tieng-Anh-'+e.g+'-'+e.code+(key?'-kem-dap-an':'')+'.docx';
+ const slug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const subTag=e.sample&&e.subject?slug(e.subject)+'-':'';
+ let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=e.sample?('De-'+subTag+'Ma-'+e.code+(key?'-Giao-vien':'-Hoc-sinh')+'.docx'):e.mid?('E'+e.g+'-Giua-Ky-II-'+e.code+(key?'-Giao-vien':'-Hoc-sinh')+'.docx'):'De-tieng-Anh-'+e.g+'-'+e.code+(key?'-kem-dap-an':'')+'.docx';
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)
 }

@@ -309,13 +309,21 @@ function replacePicker(i){
  modal('Chọn câu thay thế','<p class="muted">'+cats[q.t]+' · '+pool.length+' câu có sẵn</p><div class="replacement">'+pool.map((item,j)=>'<button type="button" data-choice="'+j+'"><span class="pill">Unit '+item.u+'</span><span>'+lines(item.q)+(item.passage?'<br><small>'+esc(item.passage.slice(0,90))+'…</small>':'')+'</span></button>').join('')+'</div>',null,null,'',true);
  $$('[data-choice]').forEach(b=>b.onclick=()=>{exam.qs[i]=variant(pool[+b.dataset.choice]);if(q.t===2)exam.qs.sort((a,b)=>a.t-b.t||(a.t===2?a.passage.localeCompare(b.passage):0));$('#modal').close();render();notify('Đã thay câu hỏi.')})
 }
+const isOfficeHash=()=>location.hash==='#van-phong'||location.hash==='#de-mau';
 const route=()=>location.hash==='#kho-de'?'saved':location.hash==='#cau-hoi'?'bank':'builder';
 function navigate(){
  if(showOriginalSource())return;
  const page=route();$('#builder').hidden=page!=='builder';$('#library').hidden=page==='builder';if($('#builderActions'))$('#builderActions').hidden=page!=='builder';
  document.body.classList.remove('expanded');$('#fullbtn').innerHTML=icon('expand');$('#fullbtn').title='Toàn màn hình';$('#fullbtn').setAttribute('aria-label','Toàn màn hình');$('#modal').close();closeExport();
- $$('nav a').forEach((a,i)=>{let active=i===['builder','saved','bank'].indexOf(page);a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(page==='builder'){const grade=linkedGrade();if(location.hash==='#de-mau'&&!exam.sample){exam=readSampleDraft();answerTab=false;zoom=100}else if(grade&&(!isMid()||exam.sample||exam.g!==grade))templateMode(true,grade);render();}else if(page==='bank'){bankMode(isMid()||pendingPart!==null)}else{filter={g:0,u:0,t:-1,user:false,search:'',page:1};library()}
+ if(page==='builder'){
+  const grade=linkedGrade();
+  if(isOfficeHash()&&!exam.sample){exam=readSampleDraft();answerTab=false;zoom=100}
+  else if(location.hash==='#tao-de'&&exam.sample){templateMode(true,lastMidGrade(),false,true)}
+  else if(grade&&(!isMid()||exam.sample||exam.g!==grade))templateMode(true,grade);
+  render();
+ }else if(page==='bank'){bankMode(isMid()||pendingPart!==null)}else{filter={g:0,u:0,t:-1,user:false,search:'',page:1};library()}
+ const activeTab=page==='saved'?'kho-de':page==='bank'?'cau-hoi':exam.sample?'van-phong':'tao-de';
+ $$('nav a').forEach(a=>{const active=a.dataset.page===activeTab;a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  window.scrollTo(0,0);
  if(location.hash==='#de-cuong')openOutline();
 }
@@ -365,9 +373,9 @@ function guardDraft(fn){
 function handle(action,v,b){
  if(action==='outline'){openOutline();return}
  if(action==='openBackup'){sampleToolsDialog(3);return}
- if(action==='sample'){exam=readSampleDraft();answerTab=false;zoom=100;history.replaceState(null,'','#de-mau');render(true);if(!sampleValid(exam))openSampleImport(true);return}
+ if(action==='sample'){exam=readSampleDraft();answerTab=false;zoom=100;history.replaceState(null,'','#van-phong');render(true);return}
  let i=Number(v);
- if(isMid()&&midHandle(action,i))return;
+ if(isMid()&&midHandle(action,i,v))return;
  switch(action){
  case 'bankMid':bankMode(true);break;
  case 'bankUnit':bankMode(false);break;
@@ -402,7 +410,7 @@ function handle(action,v,b){
  case 'freeMode':templateMode(false,filter.g||exam.g);render(true);rowsView();notify('Đã chuyển sang đề tùy chỉnh.');break;
  case 'builder':location.hash='tao-de';break;
  case 'prev':case 'next':filter.page+=action==='prev'?-1:1;rowsView();window.scrollTo(0,0);break;
- case 'open':guardDraft(()=>{exam=clone(saved.find(e=>e.savedId===v));answerTab=false;render(true);location.hash=exam.sample?'#de-mau':isMid()?midHash(exam.g):'tao-de'});break;
+ case 'open':guardDraft(()=>{exam=clone(saved.find(e=>e.savedId===v));answerTab=false;render(true);location.hash=exam.sample?'#van-phong':isMid()?midHash(exam.g):'tao-de'});break;
  case 'deleteSaved':confirmAction('Xóa đề đã lưu?','Đề sẽ bị xóa khỏi kho trên trình duyệt này.','Xóa đề',()=>{saved=saved.filter(e=>e.savedId!==v);put('saved',saved);if(exam.savedId===v){exam.savedId='';put(midStorage(exam),exam)}
    for(const k of ['draft',sampleDraftKey,...midGrades.map(g=>scopedDraft(g)),...midGrades.map(g=>midDraftKey(g)),...[10,11,12].map(g=>midDraftKey(g,true)),...midGrades.map(g=>'draft'+g)]){const draft=get(k,null);if(draft?.savedId===v)put(k,{...draft,savedId:''})}rowsView()});break;
  case 'addBank':addQuestion(true);break;

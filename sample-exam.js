@@ -2,11 +2,19 @@
 const sampleDraftKey = 'sampleDraft';
 let sampleInspTab = 0;
 
-const sampleFixedChoiceRe = /^(?:all\s+(?:of\s+the\s+above|are\s+correct|three)|none\s+of\s+the\s+above|both\s+[a-d]\s+and\s+[a-d]|either\s+[a-d]\s+or\s+[a-d]|[a-d]\s+and\s+[a-d](?:\s+are\s+correct)?|tất\s+cả(?:\s+các\s+(?:đáp\s+án|phương\s+án|câu|ý)(?:\s+trên)?)?\s+đều\s+(?:đúng|sai)|cả\s+[a-d]\s+và\s+[a-d](?:\s+đều\s+đúng)?|không\s+có\s+(?:đáp\s+án|phương\s+án)\s+nào\s+đúng)\.?$/i;
+const sampleSubjects = [
+ 'TOÁN HỌC', 'NGỮ VĂN', 'TIẾNG ANH', 'VẬT LÝ', 'HÓA HỌC', 'SINH HỌC',
+ 'LỊCH SỬ', 'ĐỊA LÝ', 'GDKT & PHÁP LUẬT', 'TIN HỌC', 'KHOA HỌC TỰ NHIÊN',
+ 'CÔNG NGHỆ', 'GDCD', 'TỔNG HỢP'
+];
+const isEnglishSubject = s => /tiếng\s*anh|english/i.test(String(s || ''));
 
-const sampleHeadingRe = /^(?:(?:PHẦN|PART|SECTION)\s+[A-Z0-9IVX]+|[A-D]\.\s*(?:PHẦN|PART|MULTIPLE|WRITING|READING|LANGUAGE|LISTENING)|[IVX]{1,4}\.\s+[A-ZÀ-Ỹ])/i;
-const sampleDirectiveRe = /^(?:Read\s+the\s+following|Choose\s+(?:the\s+|A,\s*B)|Mark\s+the\s+letter|Complete\s+(?:the|each)|Rewrite\s+the|Put\s+the|Arrange\s+the|Write\s+a\s+|Give\s+the\s+correct|Supply\s+the\s+correct|Fill\s+in\s+|Chọn\s+(?:đáp\s+án|phương\s+án|từ)|Đọc\s+đoạn\s+văn|Viết\s+lại|Hoàn\s+thành|Sắp\s+xếp|Tìm\s+từ|Passage\s+\d|Task\s+\d)/i;
-const sampleHeaderNoiseRe = /^(?:SỞ\s+GIÁO\s+DỤC|PHÒNG\s+GIÁO\s+DỤC|TRƯỜNG\s+|ĐỀ\s+(?:KIỂM\s+TRA|THI|KHẢO\s+SÁT)|NĂM\s+HỌC|MÔN\s*[:.]|MÃ\s+ĐỀ|THỜI\s+GIAN|Đề\s+(?:kiểm\s+tra|thi)\s+có\s+\d|Họ\s+và\s+tên|Lớp\s*[:.]|SBD|Số\s+báo\s+danh|HƯỚNG\s+DẪN|---+$|==+$)/i;
+const sampleFixedChoiceRe = /^(?:all\s+(?:of\s+the\s+above|are\s+correct|three)|none\s+of\s+the\s+above|tất\s+cả(?:\s+các\s+(?:đáp\s+án|phương\s+án|câu|ý)(?:\s+trên)?)?\s+đều\s+(?:đúng|sai)|không\s+có\s+(?:đáp\s+án|phương\s+án)\s+nào\s+đúng)\.?$/i;
+const sampleLetterRefChoiceRe = /\b(?:both\s+[a-d]\s+and\s+[a-d]|either\s+[a-d]\s+or\s+[a-d]|[a-d]\s+and\s+[a-d](?:\s+are\s+correct)?|cả\s+[a-d]\s+và\s+[a-d]|(?:đáp|phương)\s+án\s+[a-d]\s+và\s+[a-d])\b/i;
+
+const sampleHeadingRe = /^(?:(?:PHẦN|PART|SECTION)\s+[A-Z0-9IVX]+|[A-D]\.\s*(?:PHẦN|PART|MULTIPLE|WRITING|READING|LANGUAGE|LISTENING|TRẮC\s+NGHIỆM|TỰ\s+LUẬN)|[IVX]{1,4}\.\s+[A-ZÀ-Ỹ])/i;
+const sampleDirectiveRe = /^(?:Read\s+the\s+following|Choose\s+(?:the\s+|A,\s*B)|Mark\s+the\s+letter|Complete\s+(?:the|each)|Rewrite\s+the|Put\s+the|Arrange\s+the|Write\s+a\s+|Give\s+the\s+correct|Supply\s+the\s+correct|Fill\s+in\s+|Chọn\s+(?:đáp\s+án|phương\s+án|từ|câu)|Khoanh\s+tròn|Hãy\s+chọn|Đọc\s+(?:đoạn\s+văn|văn\s+bản|ngữ\s+liệu)|Viết\s+lại|Hoàn\s+thành|Sắp\s+xếp|Tìm\s+từ|Giải\s+các\s+bài|Trả\s+lời\s+các\s+câu|Passage\s+\d|Task\s+\d)/i;
+const sampleHeaderNoiseRe = /^(?:SỞ\s+GIÁO\s+DỤC|PHÒNG\s+GIÁO\s+DỤC|TRƯỜNG\s+|ĐỀ\s+(?:KIỂM\s+TRA|THI|KHẢO\s+SÁT)|NĂM\s+HỌC|MÔN\s*[:.]|MÃ\s+ĐỀ|THỜI\s+GIAN|Đề\s+(?:kiểm\s+tra|thi)\s+có\s+\d|Họ\s+và\s+tên|Lớp\s*[:.]|SBD|Số\s+báo\s+danh|HƯỚNG\s+DẪN|CỘNG\s+HÒA\s+XÃ\s+HỘI|Độc\s+lập\s*-\s*Tự\s+do|---+$|==+$)/i;
 
 function sampleScope(e) {
  const name = e.sample?.fileName ? e.sample.fileName.replace(/\.[^.]+$/, '') : 'Đề mẫu';
@@ -52,19 +60,21 @@ function samplePageNumLabel(e, pageNo, totalPages, key) {
  }
 }
 
-function blankSample(g = 10) {
+function blankSample(g = 10, subject = 'TOÁN HỌC') {
  const grade = midGrades.includes(g) ? g : 10;
- const school = profile.school || (grade < 10 ? 'TRƯỜNG THCS ...................................' : 'TRƯỜNG THPT ...................................');
+ const school = profile.school || 'TRƯỜNG ...........................................';
+ const isEn = isEnglishSubject(subject);
+ const layout = { ...defaultSampleLayout(), qPrefix: isEn ? 'Question' : 'Câu', endMark: isEn ? '— THE END —' : '— HẾT —' };
  return {
   mid: true,
   sample: {
    fileName: '',
    options: { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
-   layout: defaultSampleLayout(),
+   layout,
    sections: []
   },
   g: grade,
-  subject: 'TIẾNG ANH ' + grade,
+  subject,
   units: [],
   blocks: [],
   qs: [],
@@ -98,18 +108,22 @@ function loadSample(base, blocks) {
 }
 
 function sampleMeta(text) {
- const head = text.split('\n').slice(0, 18).join('\n');
+ const head = text.split('\n').slice(0, 20).join('\n');
  const school = head.match(/^(TRƯỜNG\s+[^\n]{3,80})$/im)?.[1]?.trim() || '';
  const title = head.match(/^(ĐỀ\s+(?:KIỂM\s+TRA|THI|KHẢO\s+SÁT)[^\n]{0,70})$/im)?.[1]?.trim() || '';
  const year = head.match(/NĂM\s+HỌC\s*[:.]?\s*([0-9]{4}\s*[-–]\s*[0-9]{4})/i)?.[1]?.replace(/\s+/g, '') || '';
- const gMatch = head.match(/(?:MÔN\s*[:.]?\s*)?(?:TIẾNG\s+ANH|ENGLISH|LỚP|GRADE)\s*(1[012]|[6-9])\b/i);
+ const gMatch = head.match(/(?:LỚP|KHỐI|GRADE|TOÁN|VẬT\s*LÝ|HÓA\s*HỌC|SINH\s*HỌC|LỊCH\s*SỬ|ĐỊA\s*LÝ|NGỮ\s*VĂN|TIN\s*HỌC|KHTN|GDCD|TIẾNG\s+ANH|ENGLISH)\s*(1[012]|[1-9])\b/i);
  const g = gMatch ? +gMatch[1] : 0;
  const minsMatch = head.match(/(?:Thời\s+gian(?:\s+làm\s+bài)?\s*[:.]?\s*)(\d{1,3})\s*(?:phút|minutes?)/i);
  const mins = minsMatch ? Math.max(5, Math.min(240, +minsMatch[1])) : 0;
  const codeMatch = head.match(/MÃ\s+ĐỀ(?:\s+THI)?\s*[:.]?\s*([A-Za-z0-9-]{1,6})/i);
  const code = codeMatch ? codeMatch[1].trim() : '';
- const subjectMatch = head.match(/MÔN\s*[:.]\s*([^\n|·]{2,40}?)(?:\s{2,}|MÃ\s+ĐỀ|$)/i);
- const subject = subjectMatch ? subjectMatch[1].trim() : (g ? 'TIẾNG ANH ' + g : '');
+ const subjectMatch = head.match(/MÔN(?:\s+THI)?\s*[:.]\s*([^\n|·]{2,45}?)(?:\s{2,}|MÃ\s+ĐỀ|THỜI\s+GIAN|$)/i);
+ let subject = subjectMatch ? subjectMatch[1].trim() : '';
+ if (!subject) {
+  const autoSub = head.match(/\b(TOÁN(?:\s+HỌC)?|VẬT\s+LÝ|HÓA\s+HỌC|SINH\s+HỌC|LỊCH\s+SỬ|ĐỊA\s+LÝ|NGỮ\s+VĂN|TIN\s+HỌC|KHOA\s+HỌC\s+TỰ\s+NHIÊN|KHTN|GDKT\s*(?:&|VÀ)\s*PL|GDCD|CÔNG\s+NGHỆ|TIẾNG\s+ANH)(?:\s+(1[012]|[1-9]))?\b/i);
+  if (autoSub) subject = autoSub[0].trim().toUpperCase();
+ }
  return { school, title, year, g, mins, code, subject };
 }
 
@@ -185,9 +199,9 @@ function sampleParse(text, manualKeys = '') {
   const lineKey = chunk.match(/\s*\[([A-D])\]\s*$/i);
   if (lineKey) chunk = chunk.substring(0, lineKey.index).trim();
 
-  // Detect A, B, C, D choices
+  // Detect A, B, C, D choices (lookbehind avoids consuming trailing space before next option)
   const marks = [];
-  for (const m of chunk.matchAll(/(?:^|\s)(\*|✓|✔)?\s*[\[(]?([ABCD])(?:\s*[.．):\]：]|(?=\s*[-–]\s))\s*(\*|✓|✔)?/g)) {
+  for (const m of chunk.matchAll(/(?<=^|\s)(\*|✓|✔)?[\[(]?([ABCD])(?:\s*[.．):\]：]|(?=\s*[-–]\s))(?:\s*(\*|✓|✔))?/g)) {
    if (m[2] === ABCD[marks.length]) marks.push(m);
   }
 
@@ -287,8 +301,8 @@ function sampleParse(text, manualKeys = '') {
    continue;
   }
 
-  // Detect numbered question start
-  const qm = line.match(/^(?:(?:Question|Câu|Cau|Q)\s*\.?\s*(\d{1,3})\b\s*[.):–-]?|(\d{1,3})\s*[.)：:-])\s*(.*)$/i);
+  // Detect numbered question start (supports Question 1, Câu 1, Bài 1, 1.)
+  const qm = line.match(/^(?:(?:Question|Câu|Cau|Bài|Bai|Q)\s*\.?\s*(\d{1,3})\b\s*[.):–-]?|(\d{1,3})\s*[.)：:-])\s*(.*)$/i);
   // Avoid matching a year or passage sentence that just happens to start with a number like "2024."
   const qNum = qm ? +(qm[1] || qm[2]) : 0;
   const isQuestionLine = qm && qNum >= 1 && qNum <= 250 && (qm[1] || qNum <= 120);
@@ -330,14 +344,15 @@ function sampleParse(text, manualKeys = '') {
    x.lockOrder = true;
   }
   if (!x.heading && !x.dir) {
+   const isEn = isEnglishSubject(meta.subject);
    x.dir = x.cloze
-    ? 'Read the following passage and choose the best option for each numbered blank.'
+    ? (isEn ? 'Read the following passage and choose the best option for each numbered blank.' : 'Đọc đoạn văn sau và chọn phương án thích hợp điền vào mỗi chỗ trống.')
     : x.passage
-     ? 'Read the following passage and choose the best answer to each question.'
+     ? (isEn ? 'Read the following passage and choose the best answer to each question.' : 'Đọc ngữ liệu sau và chọn đáp án đúng nhất cho mỗi câu hỏi.')
      : x.items.every(q => q.open)
-      ? 'Complete the following writing tasks.'
+      ? (isEn ? 'Complete the following writing tasks.' : 'Hoàn thành các câu hỏi tự luận sau.')
       : idx === 0
-       ? 'Choose the best answer A, B, C or D for each question.'
+       ? (isEn ? 'Choose the best answer A, B, C or D for each question.' : 'Chọn phương án trả lời đúng nhất (A, B, C hoặc D) cho mỗi câu hỏi.')
        : '';
   }
  });
@@ -350,6 +365,44 @@ function sampleParse(text, manualKeys = '') {
  }));
 
  return { meta, sections: cleanSections };
+}
+
+function sampleDemoVietnamese() {
+ return `TRƯỜNG THPT CHU VĂN AN
+ĐỀ KIỂM TRA ĐỊNH KỲ
+NĂM HỌC 2026-2027
+MÔN: KHOA HỌC TỰ NHIÊN & TỔNG HỢP    MÃ ĐỀ: 201
+Thời gian: 45 phút
+
+I. PHẦN TRẮC NGHIỆM
+Chọn phương án trả lời đúng nhất A, B, C hoặc D cho mỗi câu hỏi.
+Câu 1: Nghiệm của phương trình 2x - 6 = 0 là giá trị nào sau đây?
+A. x = -3   B. x = 2   *C. x = 3   D. x = 6
+Câu 2: Trong hệ đo lường quốc tế SI, đơn vị của cường độ dòng điện là gì?
+*A. Ampe (A)   B. Vôn (V)   C. Ôm (Ω)   D. Oát (W)
+Câu 3: Công thức hóa học của nước tinh khiết là gì?
+A. CO2   *B. H2O   C. NaCl   D. O2
+Câu 4: Chiến thắng Điện Biên Phủ lịch sử diễn ra vào ngày tháng năm nào?
+A. 02/09/1945   B. 19/08/1945   *C. 07/05/1954   D. 30/04/1975
+Câu 5: Đỉnh núi cao nhất Việt Nam và khu vực Đông Dương là đỉnh nào?
+A. Ngọc Linh   *B. Fansipan   C. Bạch Mã   D. Lang Biang
+Câu 6: Trong bảng tính Excel, hàm nào dùng để tính tổng các giá trị trong vùng chọn?
+*A. SUM   B. AVERAGE   C. COUNT   D. MAX
+Câu 7: Hoạt động nào sau đây góp phần bảo vệ môi trường bền vững?
+A. Phân loại và tái chế rác thải   B. Tiết kiệm điện và nước sạch   C. Hạn chế túi ni-lông dùng một lần   *D. Tất cả các đáp án trên đều đúng
+Câu 8: Nguồn năng lượng nào sau đây là năng lượng tái tạo?
+A. Năng lượng mặt trời   B. Năng lượng gió   *C. Cả A và B đều đúng   D. Than đá
+
+II. PHẦN TỰ LUẬN
+Trình bày ngắn gọn câu trả lời cho các bài sau.
+Câu 9: Giải phương trình bậc hai: x^2 - 5x + 6 = 0.
+→ Nghiệm của phương trình là: _____________________________________.
+Câu 10: Nêu hai biện pháp thiết thực giúp tiết kiệm điện trong trường học và gia đình.
+→ Biện pháp: ______________________________________________________.
+
+ĐÁP ÁN
+9. x = 2 hoặc x = 3.
+10. Tắt các thiết bị điện khi ra khỏi phòng; tận dụng ánh sáng tự nhiên và sử dụng đèn LED tiết kiệm điện.`;
 }
 
 function sampleDemoText() {
@@ -409,6 +462,10 @@ Question 15: People planted hundreds of trees along the river last spring.
 function sampleShuffleChoices(choices, key, keepFixed, targetSlot, rng) {
  const n = choices.length;
  if (n < 2) return { choices: choices.slice(), key };
+ // If any choice references specific letters (e.g. "Cả A và B đều đúng" / "Both A and B"), lock all choices!
+ if (keepFixed && choices.some(c => sampleLetterRefChoiceRe.test(c.trim()))) {
+  return { choices: choices.slice(), key };
+ }
  const locked = keepFixed ? choices.map(c => sampleFixedChoiceRe.test(c.trim())) : choices.map(() => false);
  const freeIdx = [];
  for (let i = 0; i < n; i++) if (!locked[i]) freeIdx.push(i);
@@ -702,21 +759,31 @@ function sampleEmptyView(e) {
  $('#unitBoard').hidden = has;
  $('#preview').classList.toggle('scope-open', !has);
  if (has) return;
+ const curSub = e.subject || 'TOÁN HỌC';
+ const subChips = sampleSubjects.slice(0, 10).map(s =>
+  '<button type="button" class="' + (curSub.toUpperCase() === s ? 'selected' : '') + '" data-do="pickSubject" data-v="' + esc(s) + '">' + esc(s) + '</button>'
+ ).join('');
+
  $('#unitBoard').innerHTML = `
-  <div class="subject-mark">${icon('swap')} Studio tạo đề từ file mẫu · v2.0</div>
-  <h2>Nhập file đề mẫu để đảo đề &amp; định dạng văn phòng</h2>
-  <p>Hỗ trợ Word (.docx, .doc), PDF, ảnh chụp (OCR) và TXT. Kéo thả nhiều file để gộp đề, đảo đáp án thông minh và trình bày chuẩn A4.</p>
+  <div class="subject-mark">${icon('swap')} Công cụ Văn phòng &amp; Trộn đề Đa môn · Mở cho mọi môn học · v2.1</div>
+  <h2>Tạo đề, đảo đáp án &amp; trình bày văn bản A4 cho mọi môn học</h2>
+  <p>Dùng cho <b>Toán, Vật lý, Hóa học, Sinh học, Ngữ văn, Lịch sử, Địa lý, Tin học, Tiếng Anh, KHTN…</b> Tải lên Word (.docx, .doc), PDF, ảnh chụp hoặc TXT — mọi xử lý đều diễn ra an toàn trên máy của bạn.</p>
+  <div class="sm-sub-strip">
+   <span class="label">Chọn nhanh môn học:</span>
+   <div class="chiprow" style="margin-top:6px">${subChips}</div>
+  </div>
   <div class="sm-hero-grid">
-   <div class="sm-feature"><b>1. Nhập &amp; Gộp file</b><span>Nhận diện đáp án tô vàng, gạch chân, chữ đỏ, dấu * hoặc bảng đáp án cuối đề.</span></div>
-   <div class="sm-feature"><b>2. Đảo đề thông minh</b><span>Đảo đáp án A–D, đảo câu trong phần, tự khóa bài điền từ và “All of the above”.</span></div>
-   <div class="sm-feature"><b>3. Trang in &amp; Văn phòng</b><span>Số trang, đường kẻ chân trang, Logo, Quốc hiệu, khung điểm, chữ ký, 2 cột &amp; phiếu tô.</span></div>
-   <div class="sm-feature"><b>4. Công cụ &amp; Xuất đa dạng</b><span>Tìm &amp; thay thế, lọc trùng, tách đề, gói ZIP nhiều mã đề, Excel, Azota, Quizizz &amp; JSON.</span></div>
+   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleImport"><b>1. Đảo đề / Gộp nhiều file</b><span>Tải 1 hoặc nhiều file Word, PDF, ảnh; tự nhận đáp án tô vàng, gạch chân, chữ đỏ, dấu * và trộn mã đề.</span></button>
+   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleImportClean"><b>2. Chuyển PDF / Ảnh → Word A4 sạch</b><span>Giữ nguyên thứ tự câu gốc, làm sạch khoảng trắng thừa, chuẩn hóa văn bản và xuất file .docx chuẩn in.</span></button>
+   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleOffice"><b>3. Định dạng Trang in &amp; Văn phòng</b><span>Số trang, đường kẻ chân trang, Logo trường, Quốc hiệu CHXHCN VN, khung điểm, chữ ký duyệt đề, 2 cột &amp; phiếu tô.</span></button>
+   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleTools"><b>4. Công cụ Văn bản &amp; Sao lưu</b><span>Tìm &amp; thay thế hàng loạt, chia thang điểm, lọc trùng, tách đề nhỏ, xuất Excel/Azota/Quizizz &amp; sao lưu JSON.</span></button>
   </div>
   <div class="scope-footer">
-   <span class="unit-count">Xử lý 100% cục bộ trên trình duyệt · Không gửi tệp ra ngoài</span>
+   <span class="unit-count">Miễn phí · Xử lý cục bộ trên trình duyệt · Dùng cho mọi môn</span>
    <div class="flex" style="gap:8px;flex-wrap:wrap">
-    <button class="btn" data-do="sampleQuickDemo">${icon('sparkles')}Mở đề mẫu thử ngay</button>
-    <button class="btn primary" data-do="sampleImport">${icon('folder')}Chọn file đề mẫu</button>
+    <button class="btn" data-do="sampleQuickDemoVn">${icon('sparkles')}Thử đề Đa môn (VN)</button>
+    <button class="btn" data-do="sampleQuickDemo">${icon('book')}Thử đề Tiếng Anh</button>
+    <button class="btn primary" data-do="sampleImport">${icon('folder')}Chọn file tải lên</button>
    </div>
   </div>`;
 }
@@ -735,11 +802,18 @@ function sampleFields(e) {
    <button type="button" data-do="smTab" data-v="2" aria-selected="${sampleInspTab === 2}">Công cụ</button>
   </div>`;
 
+ const curSub = e.subject || 'TOÁN HỌC';
+ const subOptions = [...new Set([curSub, ...sampleSubjects])].map(s =>
+  '<option value="' + esc(s) + '"' + (s === curSub ? ' selected' : '') + '>' + esc(s) + '</option>'
+ ).join('') + '<option value="__custom__">Môn khác (Tự nhập)…</option>';
+
  let pane0 = '';
  if (!has) {
   pane0 = `
-   <button class="dc-launch" style="margin-top:0" data-do="sampleImport">${icon('folder')}Tải lên file đề mẫu${icon('plus')}</button>
-   <p class="muted sm-side-note">Chọn file Word, PDF, ảnh hoặc bấm <b>Mở đề mẫu thử ngay</b> bên cạnh để trải nghiệm toàn bộ giao diện A4.</p>`;
+   <div class="field"><div class="label">Môn học</div><select id="smSubSelect" class="control">${subOptions}</select></div>
+   <button class="dc-launch" data-do="sampleImport">${icon('folder')}Tải file đề để đảo / định dạng${icon('plus')}</button>
+   <button class="btn sm" style="width:100%;margin-top:8px" data-do="sampleImportClean">${icon('file')}Chỉ chuyển PDF/Ảnh → Word sạch</button>
+   <p class="muted sm-side-note">Dùng được cho mọi môn học: Toán, Lý, Hóa, Sinh, Văn, Sử, Địa, Tin học, Tiếng Anh…</p>`;
  } else {
   const opts = e.sample.options;
   const mcCount = e.qs.filter(q => q.choices.length).length;
@@ -755,6 +829,7 @@ function sampleFields(e) {
     <strong>${e.qs.length} câu (${mcCount} trắc nghiệm${openCount ? ' · ' + openCount + ' tự luận' : ''})</strong>
     <small>Đổi file, gộp thêm file hoặc duyệt lại</small>
    </button>
+   <div class="field"><div class="label">Môn học</div><select id="smSubSelect" class="control">${subOptions}</select></div>
    <div class="split" style="margin-top:10px">
     <div><div class="label">Thời gian</div><button class="unit-btn" data-do="headerEdit">${icon('time')}<span>${e.mins} phút</span>${icon('down')}</button></div>
     <div><div class="label">Mã đề</div><button class="unit-btn" data-do="headerEdit"><span>${esc(e.code)}</span>${icon('pen')}</button></div>
@@ -764,7 +839,7 @@ function sampleFields(e) {
    <div class="sm-toggles">
     <label class="checkline"><input id="smOptAns" type="checkbox" ${opts.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
     <label class="checkline"><input id="smOptQs" type="checkbox" ${opts.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần</label>
-    <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “All of the above / Cả A và B”</label>
+    <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “Tất cả đều đúng / Cả A và B”</label>
    </div>
    <button class="remix" data-do="sampleShuffleOnly">${icon('swap')}Đảo đáp án, giữ thứ tự câu</button>
    <div class="field-head"><strong>Các phần trong đề</strong><span class="pill">${e.blocks.length} phần</span></div>
@@ -835,8 +910,8 @@ function sampleFields(e) {
   '<div data-spane="2"' + (sampleInspTab === 2 ? '' : ' hidden') + '>' + pane2 + '</div>';
 }
 
-function openSampleImport(forceFresh = false) {
- const hasExisting = !forceFresh && sampleValid(exam) && exam.sample?.sections?.length;
+function openSampleImport(forceFresh = false, wordOnly = false) {
+ const hasExisting = !forceFresh && !wordOnly && sampleValid(exam) && exam.sample?.sections?.length;
  const state = {
   fileName: hasExisting ? exam.sample.fileName : '',
   raw: '',
@@ -848,14 +923,16 @@ function openSampleImport(forceFresh = false) {
    school: hasExisting ? exam.school : (profile.school || ''),
    title: hasExisting ? exam.title : 'ĐỀ KIỂM TRA',
    year: hasExisting ? exam.year : '2026-2027',
-   subject: hasExisting ? exam.subject : '',
+   subject: hasExisting ? exam.subject : (exam?.subject || 'TOÁN HỌC'),
    g: hasExisting ? exam.g : (exam?.g || 10),
    mins: hasExisting ? exam.mins : 45,
    code: hasExisting ? exam.code : '101'
   },
-  options: hasExisting
-   ? clone(exam.sample.options)
-   : { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
+  options: wordOnly
+   ? { shuffleAnswers: false, shuffleQuestions: false, keepFixedChoices: true }
+   : hasExisting
+    ? clone(exam.sample.options)
+    : { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
   sections: hasExisting ? clone(exam.sample.sections) : [],
   lastParse: null
  };
@@ -880,9 +957,10 @@ function smImportStep(state) {
    </div>
    <p class="dc-status" id="smProgress" role="status">${esc(state.files.join(' · '))}</p>
    <div class="dc-row">
-    <label for="smRaw">Nội dung đề mẫu</label>
+    <label for="smRaw">Nội dung đề / văn bản</label>
     <button type="button" id="smClean" class="subtle">Chuẩn hóa văn bản</button>
-    <button type="button" id="smExample" class="subtle">Thử ví dụ</button>
+    <button type="button" id="smExampleVn" class="subtle">Ví dụ Đa môn</button>
+    <button type="button" id="smExample" class="subtle">Ví dụ Tiếng Anh</button>
     <button type="button" id="smClear" class="subtle">Xóa</button>
    </div>
    <textarea id="smRaw" class="control" rows="8" maxlength="550000" spellcheck="false" placeholder="Tải file ở trên hoặc dán toàn bộ đề thi mẫu vào đây…&#10;1. While we ____ donations, a family brought fifty books.&#10;A. sort   *B. were sorting   C. are sorting   D. have sorted">${esc(state.raw)}</textarea>
@@ -961,6 +1039,17 @@ function smImportStep(state) {
   raw.value = sampleCleanText(raw.value);
   record();
   progress.textContent = 'Đã làm sạch khoảng trắng thừa, ký tự rác và chuẩn hóa dấu câu.';
+ };
+ $('#smExampleVn').onclick = () => {
+  if (raw.value.trim() && !window.confirm('Thay nội dung đang nhập bằng đề mẫu Đa môn (Tiếng Việt)?')) return;
+  raw.value = sampleDemoVietnamese();
+  keys.value = '';
+  state.files = ['De-mau-Da-mon-VN.docx'];
+  state.fileName = 'De-mau-Da-mon-VN.docx';
+  state.scanned = false;
+  progress.textContent = 'Ví dụ đề Đa môn Tiếng Việt (10 câu · Toán, Lý, Hóa, Sử, Địa, Tin học + Tự luận)';
+  raw.scrollTop = 0;
+  record();
  };
  $('#smExample').onclick = () => {
   if (raw.value.trim() && !window.confirm('Thay nội dung đang nhập bằng đề mẫu ví dụ?')) return;
@@ -1046,10 +1135,18 @@ function smReviewStep(state) {
   const cleanSecs = state.sections.filter(s => s.items.length > 0);
   if (!cleanSecs.length) return 'Đề cần có ít nhất một câu hỏi.';
 
+  const isEn = isEnglishSubject(state.meta.subject);
+  const baseLayout = sampleLayout(exam);
+  const autoLayout = {
+   ...baseLayout,
+   qPrefix: isEn ? (baseLayout.qPrefix === 'num' ? 'num' : 'Question') : (baseLayout.qPrefix === 'num' ? 'num' : 'Câu'),
+   endMark: baseLayout.endMark === '— THE END —' && !isEn ? '— HẾT —' : baseLayout.endMark === '— HẾT —' && isEn ? '— THE END —' : baseLayout.endMark
+  };
   const srcCfg = {
    ...state.meta,
    fileName: state.fileName,
    options: state.options,
+   layout: autoLayout,
    sections: cleanSecs
   };
   const next = sampleBuildExam(srcCfg, exam?.sample ? exam : null, null, code);
@@ -1349,28 +1446,55 @@ function sampleRegenerate(onlyAnswers = false) {
  notify((onlyAnswers ? 'Đã đảo đáp án' : 'Đã tạo đề mới từ đề mẫu') + ' · Mã đề ' + exam.code);
 }
 
-function sampleHandle(action, i) {
+function sampleHandle(action, i, rawVal) {
  switch (action) {
-  case 'sampleImport': openSampleImport(false); return true;
+  case 'sampleImport': openSampleImport(false, false); return true;
+  case 'sampleImportClean': openSampleImport(true, true); return true;
+  case 'pickSubject': {
+   const sub = String(rawVal || '').trim();
+   if (sub) {
+    exam.subject = sub;
+    const L = sampleLayout(exam), isEn = isEnglishSubject(sub);
+    L.qPrefix = isEn ? 'Question' : 'Câu';
+    L.endMark = isEn ? '— THE END —' : '— HẾT —';
+    exam.sample.layout = L;
+    render();
+    notify('Đã chọn môn: ' + sub);
+   }
+   return true;
+  }
+  case 'shareOffice': {
+   const link = location.origin + location.pathname + '#van-phong';
+   if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(link).then(() => notify('Đã sao chép link Văn phòng · Đa môn để gửi đồng nghiệp!'));
+   } else {
+    prompt('Sao chép liên kết chia sẻ công cụ Văn phòng · Đa môn:', link);
+   }
+   return true;
+  }
+  case 'sampleQuickDemoVn':
   case 'sampleQuickDemo': {
-   const parsed = sampleParse(sampleDemoText(), '');
+   const vn = action === 'sampleQuickDemoVn';
+   const parsed = sampleParse(vn ? sampleDemoVietnamese() : sampleDemoText(), '');
    const m = parsed.meta;
+   const sub = m.subject || (vn ? 'KHOA HỌC TỰ NHIÊN & TỔNG HỢP' : 'TIẾNG ANH 10');
+   const L = { ...sampleLayout(exam), qPrefix: vn ? 'Câu' : 'Question', endMark: vn ? '— HẾT —' : '— THE END —' };
    const srcCfg = {
     school: m.school || exam.school,
-    title: m.title || 'ĐỀ KIỂM TRA GIỮA KỲ II',
+    title: m.title || 'ĐỀ KIỂM TRA',
     year: m.year || '2026-2027',
-    subject: m.subject || 'TIẾNG ANH 10',
+    subject: sub,
     g: m.g || 10,
     mins: m.mins || 45,
-    code: '102',
-    fileName: 'De-mau-Tieng-Anh-10.docx',
+    code: vn ? '202' : '102',
+    fileName: vn ? 'De-mau-Da-mon-VN.docx' : 'De-mau-Tieng-Anh-10.docx',
     options: exam.sample?.options || { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
-    layout: sampleLayout(exam),
+    layout: L,
     sections: parsed.sections
    };
-   exam = sampleBuildExam(srcCfg, exam, null, '102');
+   exam = sampleBuildExam(srcCfg, exam, null, vn ? '202' : '102');
    answerTab = false; zoom = 100; render(true);
-   notify('Đã mở đề mẫu thử (15 câu) · Bạn có thể thử ngay các công cụ văn phòng bên trái!');
+   notify(vn ? 'Đã mở đề mẫu Đa môn (Tiếng Việt) · Dùng thử các công cụ văn phòng ngay!' : 'Đã mở đề mẫu Tiếng Anh (15 câu)!');
    return true;
   }
   case 'smTab': sampleInspTab = i; sampleFields(exam); return true;
@@ -1411,6 +1535,29 @@ function sampleHandle(action, i) {
 
 document.addEventListener('change', ev => {
  if (!exam?.sample) return;
+ if (ev.target.id === 'smSubSelect') {
+  const val = ev.target.value;
+  if (val === '__custom__') {
+   modal('Nhập tên môn học / tài liệu', input('Tên môn học hoặc loại tài liệu', 'sub', exam.subject || '', 'required maxlength="60" placeholder="Ví dụ: TOÁN 12, HÓA HỌC 11, ĐỀ THI THỬ…" autofocus'), 'Áp dụng', v => {
+    const s = v.sub.trim();
+    if (!s) return 'Vui lòng nhập tên môn học.';
+    exam.subject = s.toUpperCase();
+    const L = sampleLayout(exam), isEn = isEnglishSubject(s);
+    L.qPrefix = isEn ? 'Question' : 'Câu';
+    L.endMark = isEn ? '— THE END —' : '— HẾT —';
+    exam.sample.layout = L;
+    render();
+   });
+   return;
+  }
+  exam.subject = val;
+  const L = sampleLayout(exam), isEn = isEnglishSubject(val);
+  L.qPrefix = isEn ? 'Question' : 'Câu';
+  L.endMark = isEn ? '— THE END —' : '— HẾT —';
+  exam.sample.layout = L;
+  render();
+  return;
+ }
  if (ev.target.id === 'smPresetSelect' && ev.target.value) {
   applyOfficePreset(ev.target.value);
   return;
