@@ -40,7 +40,7 @@ function setupTemplate(){
  $('.generate').disabled=false;
  if(exam.sample)sampleEmptyView(exam);
  else if(exam.byUnit)unitScopeView(exam);
- $('.generate').innerHTML=icon('sparkles')+(exam.sample?(empty?'Chọn file đề mẫu':'Tạo đề mới'):(empty?'Tạo đề giữa kỳ':'Tạo đề mới'));
+ $('.generate').innerHTML=icon('sparkles')+(exam.sample?(empty?'Phân tích & Tạo đề ngay':'Tạo đề mới (Đảo mã)'):(empty?'Tạo đề giữa kỳ':'Tạo đề mới'));
  $('#setup').classList.toggle('mid-controls',on);
  $('#paper').classList.toggle('mid-paper',on);
  $('#exportList').classList.toggle('mid-exports',on);

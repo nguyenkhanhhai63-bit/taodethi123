@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#5b46e8">
 <title>EngTest · Văn phòng Tạo đề &amp; Đảo đề Đa môn</title>
 <link rel="icon" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=2.1">
+<link rel="stylesheet" href="style.css?v=2.2">
 <link rel="stylesheet" href="midterm.css?v=2.0">
 <link rel="stylesheet" href="outline.css?v=2.0">
-<link rel="stylesheet" href="sample.css?v=2.1">
+<link rel="stylesheet" href="sample.css?v=2.2">
 <script defer src="reading-source.js?v=2.0"></script>
 <script defer src="external-readings.js"></script>
 <script defer src="unit-readings.js"></script>
@@ -23,7 +23,7 @@
 <script defer src="focus-10.js"></script>
 <script defer src="focus-11.js"></script>
 <script defer src="focus-12.js"></script>
-<script defer src="midterm-doc.js?v=2.0"></script><script defer src="midterm.js?v=2.1"></script><script defer src="mid-library.js?v=2.0"></script><script defer src="unit-language.js"></script>
+<script defer src="midterm-doc.js?v=2.0"></script><script defer src="midterm.js?v=2.2"></script><script defer src="mid-library.js?v=2.0"></script><script defer src="unit-language.js"></script>
 <script defer src="unit-junior.js"></script>
 <script defer src="unit-mid.js"></script>
 <script defer src="reading-sets.js"></script>
@@ -32,14 +32,14 @@
 <script defer src="outline-parse.js"></script>
 <script defer src="outline-exam.js"></script>
 <script defer src="outline-ui.js"></script>
-<script defer src="sample-office.js?v=2.1"></script>
-<script defer src="sample-exam.js?v=2.1"></script>
-<script defer src="app.js?v=2.1"></script>
+<script defer src="sample-office.js?v=2.2"></script>
+<script defer src="sample-exam.js?v=2.2"></script>
+<script defer src="app.js?v=2.2"></script>
 </head>
 <body>
 <header class="site-head">
  <div class="wrap head-inner">
-  <a href="#van-phong" class="brand"><img src="logo.svg" width="32" height="32" alt="">Eng<span>Test</span><em class="ver-pill">v2.1</em></a>
+  <a href="#van-phong" class="brand"><img src="logo.svg" width="32" height="32" alt="">Eng<span>Test</span><em class="ver-pill">v2.2</em></a>
   <nav aria-label="Menu chính">
    <a href="#van-phong" data-page="van-phong"><i data-i="swap"></i>Văn phòng · Đa môn</a>
    <a href="#tao-de" data-page="tao-de"><i data-i="squarePen"></i>Tiếng Anh 6–12</a>
@@ -120,6 +120,7 @@
      <div class="tabs" role="tablist" aria-label="Nội dung xem trước">
       <button role="tab" aria-selected="true" data-do="exam"><i data-i="file"></i>Đề thi</button>
       <button role="tab" aria-selected="false" data-do="key"><i data-i="key"></i>Đáp án</button>
+      <button role="tab" aria-selected="false" data-do="sampleWorkTab" id="workTabBtn" hidden><i data-i="pen"></i>Nhập &amp; Sửa đề</button>
      </div>
      <span id="docBadge" class="doc-badge" hidden></span>
      <div class="tools">
@@ -130,6 +131,7 @@
       <button class="ico" id="fullbtn" data-do="full" aria-label="Toàn màn hình" title="Toàn màn hình"><i data-i="expand"></i></button>
      </div>
     </div>
+    <div id="sampleWork" class="sm-workbench" hidden></div>
     <div id="canvas" class="canvas"><article id="paper" class="sheet"></article></div>
    </div>
   </div>

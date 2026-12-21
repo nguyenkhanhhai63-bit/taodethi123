@@ -86,7 +86,7 @@ select{appearance:none;cursor:pointer;padding-right:28px;background:#fff url("da
 .label,.split .label{margin-bottom:5px}
 
 /* Studio 2-Pane Layout */
-.layout{display:grid;grid-template-columns:348px minmax(0,1fr);align-items:start;gap:18px;padding-bottom:36px}
+.layout{display:grid;grid-template-columns:372px minmax(0,1fr);align-items:start;gap:18px;padding-bottom:36px}
 .card{background:#fff;border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow);min-width:0}
 .card-head,.toolbar,.field-head,.structure-row,.modal-header,.row-main,.form-actions,.flex,.filters,.chiprow,.tabs,.tools,.zoom{display:flex;align-items:center}
 .card-head,.toolbar,.field-head,.structure-row,.modal-header,.row-main{justify-content:space-between}

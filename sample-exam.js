@@ -1,6 +1,17 @@
-/* Sample exam import, review, shuffling (answers & questions), preview, and batch Word export. */
+/* Sample exam import, inline workbench, shuffling (answers & questions), preview, and batch Word export (Zero-Modal v2.2). */
 const sampleDraftKey = 'sampleDraft';
 let sampleInspTab = 0;
+let sampleWorkOpen = false;
+let sampleWorkRaw = '';
+let sampleWorkKeys = '';
+let sampleWorkFiles = [];
+let sampleWorkScanned = false;
+let sampleWorkWordOnly = false;
+let sampleWorkFocusQ = -1;
+let sampleWorkFocusSec = -1;
+let sampleWorkGuideOpen = false;
+let sampleCustomSubOpen = false;
+const sampleWorkCtx = { busy: false, worker: null };
 
 const sampleSubjects = [
  'TOÁN HỌC', 'NGỮ VĂN', 'TIẾNG ANH', 'VẬT LÝ', 'HÓA HỌC', 'SINH HỌC',
@@ -756,44 +767,13 @@ function sampleEmptyView(e) {
  const has = sampleValid(e);
  const actions = $('[data-do=save]').parentElement;
  actions.hidden = !has;
- $('#unitBoard').hidden = has;
- $('#preview').classList.toggle('scope-open', !has);
- if (has) return;
- const curSub = e.subject || 'TOÁN HỌC';
- const subChips = sampleSubjects.slice(0, 10).map(s =>
-  '<button type="button" class="' + (curSub.toUpperCase() === s ? 'selected' : '') + '" data-do="pickSubject" data-v="' + esc(s) + '">' + esc(s) + '</button>'
- ).join('');
-
- $('#unitBoard').innerHTML = `
-  <div class="subject-mark">${icon('swap')} Công cụ Văn phòng &amp; Trộn đề Đa môn · Mở cho mọi môn học · v2.1</div>
-  <h2>Tạo đề, đảo đáp án &amp; trình bày văn bản A4 cho mọi môn học</h2>
-  <p>Dùng cho <b>Toán, Vật lý, Hóa học, Sinh học, Ngữ văn, Lịch sử, Địa lý, Tin học, Tiếng Anh, KHTN…</b> Tải lên Word (.docx, .doc), PDF, ảnh chụp hoặc TXT — mọi xử lý đều diễn ra an toàn trên máy của bạn.</p>
-  <div class="sm-sub-strip">
-   <span class="label">Chọn nhanh môn học:</span>
-   <div class="chiprow" style="margin-top:6px">${subChips}</div>
-  </div>
-  <div class="sm-hero-grid">
-   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleImport"><b>1. Đảo đề / Gộp nhiều file</b><span>Tải 1 hoặc nhiều file Word, PDF, ảnh; tự nhận đáp án tô vàng, gạch chân, chữ đỏ, dấu * và trộn mã đề.</span></button>
-   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleImportClean"><b>2. Chuyển PDF / Ảnh → Word A4 sạch</b><span>Giữ nguyên thứ tự câu gốc, làm sạch khoảng trắng thừa, chuẩn hóa văn bản và xuất file .docx chuẩn in.</span></button>
-   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleOffice"><b>3. Định dạng Trang in &amp; Văn phòng</b><span>Số trang, đường kẻ chân trang, Logo trường, Quốc hiệu CHXHCN VN, khung điểm, chữ ký duyệt đề, 2 cột &amp; phiếu tô.</span></button>
-   <button type="button" class="sm-feature sm-feature-btn" data-do="sampleTools"><b>4. Công cụ Văn bản &amp; Sao lưu</b><span>Tìm &amp; thay thế hàng loạt, chia thang điểm, lọc trùng, tách đề nhỏ, xuất Excel/Azota/Quizizz &amp; sao lưu JSON.</span></button>
-  </div>
-  <div class="scope-footer">
-   <span class="unit-count">Miễn phí · Xử lý cục bộ trên trình duyệt · Dùng cho mọi môn</span>
-   <div class="flex" style="gap:8px;flex-wrap:wrap">
-    <button class="btn" data-do="sampleQuickDemoVn">${icon('sparkles')}Thử đề Đa môn (VN)</button>
-    <button class="btn" data-do="sampleQuickDemo">${icon('book')}Thử đề Tiếng Anh</button>
-    <button class="btn primary" data-do="sampleImport">${icon('folder')}Chọn file tải lên</button>
-   </div>
-  </div>`;
 }
 
 function sampleFields(e) {
  const has = sampleValid(e);
- const L = sampleLayout(e);
- const allPresets = [...builtInOfficePresets, ...getOfficePresets()];
- const presetOptions = '<option value="">— Chọn mẫu định dạng nhanh —</option>' +
-  allPresets.map(p => '<option value="' + esc(p.id) + '"' + (L.presetId === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+ const opts = e.sample?.options || { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true };
+ const curSub = e.subject || 'TOÁN HỌC';
+ const isCustomSub = sampleCustomSubOpen || !sampleSubjects.includes(curSub);
 
  const tabsHtml = `
   <div class="sm-insp-tabs" role="tablist">
@@ -802,20 +782,55 @@ function sampleFields(e) {
    <button type="button" data-do="smTab" data-v="2" aria-selected="${sampleInspTab === 2}">Công cụ</button>
   </div>`;
 
- const curSub = e.subject || 'TOÁN HỌC';
- const subOptions = [...new Set([curSub, ...sampleSubjects])].map(s =>
-  '<option value="' + esc(s) + '"' + (s === curSub ? ' selected' : '') + '>' + esc(s) + '</option>'
- ).join('') + '<option value="__custom__">Môn khác (Tự nhập)…</option>';
+ const subOptions = sampleSubjects.map(s =>
+  '<option value="' + esc(s) + '"' + (!isCustomSub && s === curSub ? ' selected' : '') + '>' + esc(s) + '</option>'
+ ).join('') + '<option value="__custom__"' + (isCustomSub ? ' selected' : '') + '>Môn khác (Tự nhập)…</option>';
+
+ const headerInputsHtml = `
+  <details class="sm-acc" open>
+   <summary>Thông tin đầu đề (Sửa trực tiếp)</summary>
+   <div class="sm-acc-body">
+    <label class="sm-in-lbl">Môn học / Tài liệu
+     <select id="smSubSelect" class="control">${subOptions}</select>
+    </label>
+    ${isCustomSub ? '<label class="sm-in-lbl">Tên môn tùy chỉnh<input class="control" id="smHeadSubCustom" value="' + esc(curSub) + '" maxlength="60" placeholder="VD: TOÁN 12, KHTN 8, ĐỀ ÔN TẬP…"></label>' : ''}
+    <label class="sm-in-lbl">Tên trường / Đơn vị<input class="control" id="smHeadSchool" value="${esc(e.school || '')}" maxlength="100" placeholder="Nhập tên trường…"></label>
+    <label class="sm-in-lbl">Tiêu đề đề thi<input class="control" id="smHeadTitle" value="${esc(e.title || '')}" maxlength="120" placeholder="ĐỀ KIỂM TRA…"></label>
+    <div class="sm-mini-grid">
+     <label class="sm-in-lbl">Năm học<input class="control" id="smHeadYear" value="${esc(e.year || '')}" maxlength="20" placeholder="2026-2027"></label>
+     <label class="sm-in-lbl">Mã đề<input class="control" id="smHeadCode" value="${esc(e.code || '101')}" maxlength="8"></label>
+    </div>
+    <label class="sm-in-lbl">Thời gian làm bài (phút)<input class="control" id="smHeadMins" type="number" min="1" max="240" value="${e.mins || 45}"></label>
+   </div>
+  </details>`;
+
+ const shuffleBoxHtml = `
+  <details class="sm-acc" open>
+   <summary>Tùy chọn đảo đề</summary>
+   <div class="sm-acc-body">
+    <div class="sm-toggles">
+     <label class="checkline"><input id="smOptAns" type="checkbox" ${opts.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
+     <label class="checkline"><input id="smOptQs" type="checkbox" ${opts.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần</label>
+     <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “Tất cả đều đúng / Cả A và B”</label>
+    </div>
+    ${has ? `<button type="button" class="remix" style="margin-top:9px" data-do="sampleShuffleOnly">${icon('swap')}Đảo đáp án, giữ thứ tự câu</button>` : ''}
+   </div>
+  </details>`;
 
  let pane0 = '';
  if (!has) {
   pane0 = `
-   <div class="field"><div class="label">Môn học</div><select id="smSubSelect" class="control">${subOptions}</select></div>
-   <button class="dc-launch" data-do="sampleImport">${icon('folder')}Tải file đề để đảo / định dạng${icon('plus')}</button>
-   <button class="btn sm" style="width:100%;margin-top:8px" data-do="sampleImportClean">${icon('file')}Chỉ chuyển PDF/Ảnh → Word sạch</button>
-   <p class="muted sm-side-note">Dùng được cho mọi môn học: Toán, Lý, Hóa, Sinh, Văn, Sử, Địa, Tin học, Tiếng Anh…</p>`;
+   <div class="sm-quick-bar">
+    <button type="button" class="btn sm primary" style="width:100%" data-do="sampleQuickDemoVn">${icon('sparkles')}Thử đề Đa môn (VN)</button>
+    <div class="sm-inline-row" style="margin-top:6px">
+     <button type="button" class="btn sm" style="flex:1" data-do="sampleQuickDemo">${icon('book')}Đề Tiếng Anh</button>
+     <button type="button" class="btn sm" style="flex:1" data-do="sampleImportClean">${icon('file')}Word sạch</button>
+    </div>
+   </div>
+   ${headerInputsHtml}
+   ${shuffleBoxHtml}
+   <p class="muted sm-side-note">Mọi tính năng đều hiển thị trực tiếp (không dùng cửa sổ nổi). Tải file hoặc dán đề ở khung bên phải để bắt đầu ngay.</p>`;
  } else {
-  const opts = e.sample.options;
   const mcCount = e.qs.filter(q => q.choices.length).length;
   const openCount = e.qs.length - mcCount;
   const sections = e.blocks.map((b, i) => {
@@ -824,85 +839,23 @@ function sampleFields(e) {
    return '<div class="section-entry"><button class="section-jump" data-do="jump" data-v="' + i + '" title="' + esc(name) + '"><span>' + esc(name) + '</span><small>' + esc(range) + '</small></button></div>';
   }).join('');
   pane0 = `
-   <button class="dc-current" style="margin-top:0" data-do="sampleImport">
-    <span>${icon('file')}${esc(e.sample.fileName || 'Đề mẫu đã nhập')}${icon('pen')}</span>
-    <strong>${e.qs.length} câu (${mcCount} trắc nghiệm${openCount ? ' · ' + openCount + ' tự luận' : ''})</strong>
-    <small>Đổi file, gộp thêm file hoặc duyệt lại</small>
+   <button class="dc-current" style="margin-top:0;margin-bottom:10px" data-do="sampleWorkTab">
+    <span>${icon('pen')}${esc(e.sample.fileName || 'Đề mẫu đã nhập')}</span>
+    <strong>${e.qs.length} câu (${mcCount} TN${openCount ? ' · ' + openCount + ' TL' : ''})</strong>
+    <small>Mở vùng Nhập thêm file / Sửa câu trực tiếp</small>
    </button>
-   <div class="field"><div class="label">Môn học</div><select id="smSubSelect" class="control">${subOptions}</select></div>
-   <div class="split" style="margin-top:10px">
-    <div><div class="label">Thời gian</div><button class="unit-btn" data-do="headerEdit">${icon('time')}<span>${e.mins} phút</span>${icon('down')}</button></div>
-    <div><div class="label">Mã đề</div><button class="unit-btn" data-do="headerEdit"><span>${esc(e.code)}</span>${icon('pen')}</button></div>
-   </div>
-   <button data-do="headerEdit" class="school-name" title="Sửa thông tin đầu đề">${icon('book')}<span>${esc(e.school || 'Thêm tên trường')}</span>${icon('pen')}</button>
-   <div class="field-head"><strong>Tùy chọn đảo đề</strong></div>
-   <div class="sm-toggles">
-    <label class="checkline"><input id="smOptAns" type="checkbox" ${opts.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
-    <label class="checkline"><input id="smOptQs" type="checkbox" ${opts.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần</label>
-    <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “Tất cả đều đúng / Cả A và B”</label>
-   </div>
-   <button class="remix" data-do="sampleShuffleOnly">${icon('swap')}Đảo đáp án, giữ thứ tự câu</button>
-   <div class="field-head"><strong>Các phần trong đề</strong><span class="pill">${e.blocks.length} phần</span></div>
-   <div class="section-list">${sections}</div>`;
+   ${headerInputsHtml}
+   ${shuffleBoxHtml}
+   <details class="sm-acc" open>
+    <summary>Các phần trong đề (${e.blocks.length})</summary>
+    <div class="sm-acc-body">
+     <div class="section-list">${sections}</div>
+    </div>
+   </details>`;
  }
 
- const pane1 = `
-  <div class="label">Mẫu định dạng nhanh (Preset)</div>
-  <select id="smPresetSelect" class="control sm-preset-sel" aria-label="Mẫu định dạng văn phòng">${presetOptions}</select>
-  <div class="sm-toggles" style="margin-top:10px">
-   <label class="checkline"><input id="smLayPage" type="checkbox" ${L.showPageNum ? 'checked' : ''}>Đánh số trang</label>
-   <label class="checkline"><input id="smLayFootLine" type="checkbox" ${L.footerLine ? 'checked' : ''}>Đường kẻ chân trang</label>
-   <label class="checkline"><input id="smLayScore" type="checkbox" ${L.scoreBox ? 'checked' : ''}>Khung Điểm &amp; Lời phê giáo viên</label>
-   <label class="checkline"><input id="smLaySheet" type="checkbox" ${L.answerSheet ? 'checked' : ''}>Kèm trang Phiếu tô trắc nghiệm</label>
-   <label class="checkline"><input id="smLayTwoCol" type="checkbox" ${L.twoCol ? 'checked' : ''}>Chia 2 cột trang A4 (tiết kiệm giấy)</label>
-  </div>
-  <div class="sm-mini-grid">
-   <label>Kiểu đầu đề
-    <select id="smLayHeadStyle" class="control">
-     <option value="exam" ${L.headerStyle === 'exam' ? 'selected' : ''}>Chuẩn đề thi</option>
-     <option value="official" ${L.headerStyle === 'official' ? 'selected' : ''}>Quốc hiệu VN</option>
-    </select>
-   </label>
-   <label>Đường kẻ chân trang
-    <select id="smLayLineStyle" class="control">
-     <option value="none" ${!L.footerLine ? 'selected' : ''}>Không kẻ</option>
-     <option value="single" ${L.footerLine && L.footerLineStyle === 'single' ? 'selected' : ''}>Nét liền</option>
-     <option value="double" ${L.footerLine && L.footerLineStyle === 'double' ? 'selected' : ''}>Nét đôi</option>
-     <option value="dashed" ${L.footerLine && L.footerLineStyle === 'dashed' ? 'selected' : ''}>Nét đứt</option>
-    </select>
-   </label>
-   <label>Nhãn câu hỏi
-    <select id="smLayPrefix" class="control">
-     <option value="Question" ${L.qPrefix === 'Question' ? 'selected' : ''}>Question 1:</option>
-     <option value="Câu" ${L.qPrefix === 'Câu' ? 'selected' : ''}>Câu 1:</option>
-     <option value="num" ${L.qPrefix === 'num' ? 'selected' : ''}>1.</option>
-    </select>
-   </label>
-   <label>Cỡ chữ A4
-    <select id="smLaySize" class="control">
-     <option value="11" ${L.fontSize === 11 ? 'selected' : ''}>11 pt</option>
-     <option value="12" ${L.fontSize === 12 ? 'selected' : ''}>12 pt</option>
-     <option value="13" ${L.fontSize === 13 ? 'selected' : ''}>13 pt</option>
-     <option value="14" ${L.fontSize === 14 ? 'selected' : ''}>14 pt</option>
-    </select>
-   </label>
-  </div>
-  <button class="btn sm" style="width:100%;margin-top:12px" data-do="sampleOffice">${icon('sliders')}Cài đặt đầy đủ (Logo, Chữ ký, Watermark…)</button>`;
-
- const pane2 = `
-  <div class="sm-tool-cards">
-   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="0">${icon('search')}<div><b>Tìm &amp; Thay thế · Chuẩn hóa</b><small>Sửa hàng loạt lỗi OCR, khoảng trắng thừa, đánh lại số câu</small></div></button>
-   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="1">${icon('sliders')}<div><b>Chia thang điểm tự động</b><small>Tự tính điểm mỗi câu và ghi điểm vào tiêu đề từng phần</small></div></button>
-   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="2">${icon('list')}<div><b>Lọc câu trùng &amp; Tách đề nhỏ</b><small>Xóa câu trùng sau gộp file, tách đề lớn thành nhiều đề .zip</small></div></button>
-   <button class="sm-tool-card" data-do="sampleBatch">${icon('download')}<div><b>Tạo nhiều mã đề (.zip + Excel)</b><small>Sinh 2–20 mã đề Word học sinh, giáo viên &amp; bảng đáp án</small></div></button>
-   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="3">${icon('save')}<div><b>Sao lưu &amp; Khôi phục (.json)</b><small>Xuất / nhập toàn bộ Kho đề, câu hỏi &amp; mẫu định dạng</small></div></button>
-  </div>
-  ${has ? `<div class="field-head"><strong>Xuất nhanh định dạng khác</strong></div>
-  <div class="split" style="margin-top:6px">
-   <button class="btn sm" data-do="sampleCsv">Excel</button>
-   <button class="btn sm" data-do="sampleAzota">Azota</button>
-   <button class="btn sm" data-do="sampleQuizizz">Quizizz</button>
-  </div>` : ''}`;
+ const pane1 = renderOfficeInlinePane(e);
+ const pane2 = renderToolsInlinePane(e);
 
  $('#fields').innerHTML = tabsHtml +
   '<div data-spane="0"' + (sampleInspTab === 0 ? '' : ' hidden') + '>' + pane0 + '</div>' +
@@ -910,408 +863,424 @@ function sampleFields(e) {
   '<div data-spane="2"' + (sampleInspTab === 2 ? '' : ' hidden') + '>' + pane2 + '</div>';
 }
 
-function openSampleImport(forceFresh = false, wordOnly = false) {
- const hasExisting = !forceFresh && !wordOnly && sampleValid(exam) && exam.sample?.sections?.length;
- const state = {
-  fileName: hasExisting ? exam.sample.fileName : '',
-  raw: '',
-  keys: '',
-  files: [],
-  scanned: false,
-  reuse: !!hasExisting,
-  meta: {
-   school: hasExisting ? exam.school : (profile.school || ''),
-   title: hasExisting ? exam.title : 'ĐỀ KIỂM TRA',
-   year: hasExisting ? exam.year : '2026-2027',
-   subject: hasExisting ? exam.subject : (exam?.subject || 'TOÁN HỌC'),
-   g: hasExisting ? exam.g : (exam?.g || 10),
-   mins: hasExisting ? exam.mins : 45,
-   code: hasExisting ? exam.code : '101'
-  },
-  options: wordOnly
-   ? { shuffleAnswers: false, shuffleQuestions: false, keepFixedChoices: true }
-   : hasExisting
-    ? clone(exam.sample.options)
-    : { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
-  sections: hasExisting ? clone(exam.sample.sections) : [],
-  lastParse: null
- };
- smImportStep(state);
-}
+/* ---------- 100% INLINE Right Workbench (#sampleWork): Import + Live Review & Edit ---------- */
 
-function smImportStep(state) {
- const reuseBox = state.reuse
-  ? '<div class="dc-stored"><span>Đang có đề mẫu <b>' + esc(state.fileName || 'đã nhập') + '</b> (' + state.sections.reduce((a, s) => a + s.items.length, 0) + ' câu).</span><button class="subtle" id="smReplaceFile" type="button">Nhập file đề khác</button></div>'
-  : '';
- const body = `
-  <div class="dc-steps">
-   <span class="now"><b>1</b>Nhập file đề mẫu</span>
-   <span><b>2</b>Duyệt &amp; tạo đề mới</span>
-  </div>
-  ${reuseBox}
-  <section id="smSource" ${state.reuse ? 'hidden' : ''}>
-   <div id="smDrop" class="dc-drop">
-    <input hidden type="file" id="smFiles" multiple accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt">
-    <button type="button" id="smBrowse" class="btn">${icon('folder')}Chọn 1 hoặc nhiều tệp</button>
-    <div><b>Kéo thả file đề mẫu (chọn nhiều file để gộp đề)</b><p>Word (.docx, .doc), PDF, ảnh chụp OCR, TXT · Tối đa 25 MB/tệp</p></div>
-   </div>
-   <p class="dc-status" id="smProgress" role="status">${esc(state.files.join(' · '))}</p>
-   <div class="dc-row">
-    <label for="smRaw">Nội dung đề / văn bản</label>
-    <button type="button" id="smClean" class="subtle">Chuẩn hóa văn bản</button>
-    <button type="button" id="smExampleVn" class="subtle">Ví dụ Đa môn</button>
-    <button type="button" id="smExample" class="subtle">Ví dụ Tiếng Anh</button>
-    <button type="button" id="smClear" class="subtle">Xóa</button>
-   </div>
-   <textarea id="smRaw" class="control" rows="8" maxlength="550000" spellcheck="false" placeholder="Tải file ở trên hoặc dán toàn bộ đề thi mẫu vào đây…&#10;1. While we ____ donations, a family brought fifty books.&#10;A. sort   *B. were sorting   C. are sorting   D. have sorted">${esc(state.raw)}</textarea>
-   <label class="dc-option">Bảng đáp án bổ sung <span>(nếu đáp án nằm riêng)</span><input class="control" id="smKeys" placeholder="1.B   2.C   3.A   4.D" value="${esc(state.keys)}" maxlength="5000"></label>
-   <p class="dc-muted">Tự động nhận diện đáp án đánh dấu bằng tô vàng, gạch chân, chữ đỏ trong Word, dấu <b>*</b> trước phương án (ví dụ <code>*B.</code>), hoặc bảng ĐÁP ÁN cuối đề.</p>
-  </section>
-  <div class="sm-opt-box">
-   <div class="dc-row" style="margin:0"><b>Tùy chọn tạo đề mới</b><button type="button" id="smWordOnly" class="subtle">Chỉ chuyển Word sạch (không đảo)</button></div>
-   <label class="checkline"><input type="checkbox" id="smInitAns" ${state.options.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
-   <label class="checkline"><input type="checkbox" id="smInitQs" ${state.options.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần (tự giữ nguyên thứ tự bài điền từ)</label>
-   <label class="checkline"><input type="checkbox" id="smInitFixed" ${state.options.keepFixedChoices ? 'checked' : ''}>Giữ cố định các đáp án “All of the above”, “Both A and B”, “Tất cả đều đúng”</label>
-  </div>
-  <div class="dc-private">${icon('check')}Tệp đề mẫu được đọc cục bộ trên máy của bạn, không tải lên máy chủ.</div>`;
-
- modal('Thêm file đề mẫu', body, 'Tiếp tục duyệt đề', () => {
-  if (ctx.busy) return 'Đang đọc tệp. Vui lòng chờ hoàn tất.';
-  record();
-  if (!state.reuse) {
-   if (!state.raw.trim()) return 'Hãy chọn tệp đề mẫu hoặc dán nội dung đề.';
-   try {
-    const hash = JSON.stringify([state.raw, state.keys]);
-    if (hash !== state.lastParse) {
-     const parsed = sampleParse(state.raw, state.keys);
-     const count = parsed.sections.reduce((a, s) => a + s.items.length, 0);
-     if (!count) return 'Chưa nhận diện được câu hỏi nào. Kiểm tra đánh số câu (1., Question 1:) và các lựa chọn A, B, C, D hoặc bấm “Thử ví dụ”.';
-     state.sections = parsed.sections;
-     const m = parsed.meta;
-     if (m.school) state.meta.school = m.school;
-     if (m.title) state.meta.title = m.title;
-     if (m.year) state.meta.year = m.year;
-     if (m.g) state.meta.g = m.g;
-     if (m.subject) state.meta.subject = m.subject;
-     if (m.mins) state.meta.mins = m.mins;
-     if (m.code) state.meta.code = m.code;
-     if (!state.fileName) state.fileName = state.files[0] || 'Đề dán trực tiếp';
-     state.lastParse = hash;
-    }
-   } catch (err) {
-    return err.message;
-   }
-  }
-  smReviewStep(state);
-  return false;
- }, '', true);
- $('#modal').classList.add('dc-dialog');
-
- const raw = $('#smRaw'), keys = $('#smKeys'), progress = $('#smProgress'), drop = $('#smDrop'), browse = $('#smBrowse');
- const ctx = { cancelled: false, busy: false };
- const record = () => {
-  state.raw = raw.value;
-  state.keys = keys.value;
-  state.options.shuffleAnswers = $('#smInitAns').checked;
-  state.options.shuffleQuestions = $('#smInitQs').checked;
-  state.options.keepFixedChoices = $('#smInitFixed').checked;
- };
- const clean = () => { ctx.cancelled = true; ctx.worker?.terminate(); };
- $('#modal').addEventListener('close', clean, { once: true });
-
- if (state.reuse) {
-  $('#smReplaceFile').onclick = () => {
-   state.reuse = false;
-   state.lastParse = null;
-   state.fileName = '';
-   smImportStep(state);
-  };
+function syncSourceQuestion(origN, updater) {
+ if (!exam?.sample?.sections) return;
+ for (const sec of exam.sample.sections) {
+  const found = sec.items.find(it => it.origN === origN);
+  if (found) { updater(found); return; }
  }
- browse.onclick = () => $('#smFiles').click();
- $('#smWordOnly').onclick = () => {
-  $('#smInitAns').checked = false;
-  $('#smInitQs').checked = false;
-  record();
-  progress.textContent = 'Đã chuyển sang chế độ giữ nguyên thứ tự gốc (chỉ làm sạch & xuất Word chuẩn A4).';
- };
- $('#smClean').onclick = () => {
-  if (!raw.value.trim()) return;
-  raw.value = sampleCleanText(raw.value);
-  record();
-  progress.textContent = 'Đã làm sạch khoảng trắng thừa, ký tự rác và chuẩn hóa dấu câu.';
- };
- $('#smExampleVn').onclick = () => {
-  if (raw.value.trim() && !window.confirm('Thay nội dung đang nhập bằng đề mẫu Đa môn (Tiếng Việt)?')) return;
-  raw.value = sampleDemoVietnamese();
-  keys.value = '';
-  state.files = ['De-mau-Da-mon-VN.docx'];
-  state.fileName = 'De-mau-Da-mon-VN.docx';
-  state.scanned = false;
-  progress.textContent = 'Ví dụ đề Đa môn Tiếng Việt (10 câu · Toán, Lý, Hóa, Sử, Địa, Tin học + Tự luận)';
-  raw.scrollTop = 0;
-  record();
- };
- $('#smExample').onclick = () => {
-  if (raw.value.trim() && !window.confirm('Thay nội dung đang nhập bằng đề mẫu ví dụ?')) return;
-  raw.value = sampleDemoText();
-  keys.value = '';
-  state.files = ['De-mau-Tieng-Anh-10.docx'];
-  state.fileName = 'De-mau-Tieng-Anh-10.docx';
-  state.scanned = false;
-  progress.textContent = 'Ví dụ đề mẫu minh họa (15 câu · gồm trắc nghiệm, điền từ, đọc hiểu, viết câu)';
-  raw.scrollTop = 0;
-  record();
- };
- $('#smClear').onclick = () => {
-  raw.value = ''; keys.value = ''; state.files = []; state.fileName = ''; state.scanned = false;
-  progress.textContent = ''; record(); raw.focus();
- };
-
- const readFiles = async files => {
-  if (!files.length || ctx.busy) return;
-  ctx.busy = true; progress.classList.remove('bad');
-  const buttons = [browse, $('#smExample'), $('#smClear'), $('#form [type=submit]')];
-  buttons.forEach(el => el.disabled = true); raw.readOnly = true;
-  const errors = [];
-  for (const [idx, file] of [...files].entries()) {
-   if (ctx.cancelled) break;
-   ctx.report = msg => progress.textContent = (idx + 1) + '/' + files.length + ' · ' + file.name + ' · ' + msg;
-   ctx.report('Đang đọc…');
-   try {
-    const text = (await outlineFiles.extract(file, ctx)).trim();
-    if (ctx.cancelled) break;
-    if (!text) throw Error('Không tìm thấy chữ trong tệp.');
-    if (text.length + raw.value.length > 549990) throw Error('Nội dung quá dài.');
-    raw.value = (raw.value.trim() + '\n\n' + text).trim();
-    state.scanned ||= !!ctx.ocr;
-    state.files.push(file.name);
-    if (!state.fileName) state.fileName = file.name;
-    record();
-   } catch (e) {
-    errors.push(file.name + ' · ' + (e.name === 'PasswordException' ? 'PDF có mật khẩu.' : e.message || 'Không đọc được tệp.'));
-   }
-  }
-  if (ctx.worker) { ctx.worker.terminate(); ctx.worker = null; }
-  if (ctx.cancelled) return;
-  buttons.forEach(el => el.disabled = false); ctx.busy = false; raw.readOnly = false;
-  progress.textContent = [...state.files, ...errors, ...(state.scanned ? ['Đã OCR từ ảnh — hãy kiểm tra lại chữ và đáp án.'] : [])].join(' · ');
-  progress.classList.toggle('bad', errors.length > 0);
-  $('#smFiles').value = ''; raw.scrollTop = 0;
- };
-
- $('#smFiles').onchange = ev => readFiles(ev.target.files);
- drop.ondragover = ev => { ev.preventDefault(); drop.classList.add('over'); };
- drop.ondragleave = () => drop.classList.remove('over');
- drop.ondrop = ev => { ev.preventDefault(); drop.classList.remove('over'); readFiles(ev.dataTransfer.files); };
- raw.onpaste = ev => { if (ev.clipboardData.files.length) { ev.preventDefault(); readFiles(ev.clipboardData.files); } };
 }
 
-function smReviewStep(state) {
- const allItems = () => state.sections.flatMap(s => s.items);
- const body = `
-  <div class="dc-steps">
-   <span class="done"><b>${icon('check')}</b>Nhập file đề mẫu</span>
-   <span class="now"><b>2</b>Duyệt &amp; tạo đề mới</span>
-  </div>
-  ${state.scanned ? '<p class="dc-warning">Đề được đọc từ ảnh (OCR). Hãy rà soát nhanh chính tả và phương án đúng trước khi tạo đề mới.</p>' : ''}
-  <div class="dc-grid sm-meta-grid">
-   <label>Tiêu đề đề thi<input class="control" id="smTitle" value="${esc(state.meta.title)}" maxlength="90"></label>
-   <label>Môn / Lớp<input class="control" id="smSubject" value="${esc(state.meta.subject || ('TIẾNG ANH ' + state.meta.g))}" maxlength="50"></label>
-   <label>Mã đề mới<input class="control" id="smCode" value="${esc(sampleNextCode(state.meta.code))}" maxlength="6"></label>
-   <label>Thời gian (phút)<input class="control" id="smMins" type="number" min="1" max="240" value="${state.meta.mins}"></label>
-  </div>
-  <div class="dc-bar">
-   <div id="smSummary" aria-live="polite"></div>
-  </div>
-  <p class="dc-muted">Bấm vào phương án A, B, C, D để chọn hoặc đổi đáp án đúng. Đề vẫn tạo được ngay cả khi một số câu chưa gắn đáp án.</p>
-  <div id="smReviewList"></div>`;
-
- const backBtn = '<button class="subtle" type="button" id="smBack">Quay lại</button>';
- modal('Duyệt đề mẫu · ' + (state.fileName || 'Đề mới'), body, 'Tạo đề mới', () => {
-  state.meta.title = $('#smTitle').value.trim() || 'ĐỀ KIỂM TRA';
-  state.meta.subject = $('#smSubject').value.trim() || ('TIẾNG ANH ' + state.meta.g);
-  const code = $('#smCode').value.trim() || '102';
-  state.meta.mins = Math.max(1, Math.min(240, +$('#smMins').value || 45));
-  const cleanSecs = state.sections.filter(s => s.items.length > 0);
-  if (!cleanSecs.length) return 'Đề cần có ít nhất một câu hỏi.';
-
-  const isEn = isEnglishSubject(state.meta.subject);
+function buildFromSampleWorkbench() {
+ if (sampleWorkCtx.busy) return notify('Đang đọc tệp, vui lòng chờ hoàn tất.');
+ const rawEl = $('#smRaw'), keysEl = $('#smKeys');
+ if (rawEl) sampleWorkRaw = rawEl.value;
+ if (keysEl) sampleWorkKeys = keysEl.value;
+ if (!sampleWorkRaw.trim()) {
+  notify('Hãy chọn tệp, dán nội dung đề hoặc bấm “Thử đề Đa môn (VN)”.');
+  rawEl?.focus();
+  return;
+ }
+ try {
+  const parsed = sampleParse(sampleWorkRaw, sampleWorkKeys);
+  const count = parsed.sections.reduce((a, s) => a + s.items.length, 0);
+  if (!count) {
+   return notify('Chưa nhận diện được câu hỏi nào. Kiểm tra đánh số câu (1., Câu 1:, Question 1:) và lựa chọn A, B, C, D.');
+  }
+  const m = parsed.meta;
+  const hadExam = sampleValid(exam);
+  const subject = m.subject || exam.subject || 'TOÁN HỌC';
+  const isEn = isEnglishSubject(subject);
   const baseLayout = sampleLayout(exam);
   const autoLayout = {
    ...baseLayout,
    qPrefix: isEn ? (baseLayout.qPrefix === 'num' ? 'num' : 'Question') : (baseLayout.qPrefix === 'num' ? 'num' : 'Câu'),
    endMark: baseLayout.endMark === '— THE END —' && !isEn ? '— HẾT —' : baseLayout.endMark === '— HẾT —' && isEn ? '— THE END —' : baseLayout.endMark
   };
+  const opts = sampleWorkWordOnly
+   ? { shuffleAnswers: false, shuffleQuestions: false, keepFixedChoices: true }
+   : clone(exam.sample?.options || { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true });
+  const nextCode = hadExam ? sampleNextCode(exam.code) : (m.code || exam.code || '101');
   const srcCfg = {
-   ...state.meta,
-   fileName: state.fileName,
-   options: state.options,
+   school: m.school || exam.school || profile.school || 'TRƯỜNG ...........................................',
+   title: m.title || (hadExam ? exam.title : 'ĐỀ KIỂM TRA'),
+   year: m.year || exam.year || '2026-2027',
+   subject,
+   g: m.g || exam.g || 10,
+   mins: m.mins || exam.mins || 45,
+   code: nextCode,
+   fileName: sampleWorkFiles[0] || 'Đề dán trực tiếp',
+   options: opts,
    layout: autoLayout,
-   sections: cleanSecs
+   sections: parsed.sections
   };
-  const next = sampleBuildExam(srcCfg, exam?.sample ? exam : null, null, code);
-  exam = next;
+  exam = sampleBuildExam(srcCfg, hadExam ? exam : null, null, nextCode);
+  sampleWorkOpen = false;
+  sampleWorkFocusQ = -1;
+  sampleWorkFocusSec = -1;
   answerTab = false;
   zoom = 100;
   render(true);
-  if (innerWidth <= 920) $('#preview').scrollIntoView({ behavior: 'smooth' });
-  notify('Đã tạo đề mới từ file mẫu · Mã đề ' + exam.code);
- }, backBtn, true);
- $('#modal').classList.add('dc-dialog');
-
- $('#smBack').onclick = () => smImportStep(state);
-
- function updateSummary() {
-  const items = allItems();
-  const mc = items.filter(q => !q.open);
-  const withKey = mc.filter(q => q.key >= 0 && q.key < 4).length;
-  const open = items.length - mc.length;
-  $('#smSummary').innerHTML = `<b>${items.length} câu hỏi</b> · ${mc.length} trắc nghiệm (${withKey} có đáp án${withKey < mc.length ? ', <span class="bad">' + (mc.length - withKey) + ' chưa chọn đáp án</span>' : ''})${open ? ' · ' + open + ' tự luận' : ''}`;
+  notify('Đã tạo đề hoàn chỉnh (' + exam.qs.length + ' câu · Mã đề ' + exam.code + ').');
+ } catch (err) {
+  notify(err.message || 'Không phân tích được nội dung đề.');
  }
+}
 
- function drawList() {
-  let html = '';
-  state.sections.forEach((sec, si) => {
-   const label = sec.heading || sec.title || ('Phần ' + (si + 1));
-   html += `<div class="sm-sec-box" data-si="${si}">
-    <div class="sm-sec-head">
-     <div><b>${esc(label)}</b>${sec.cloze ? ' <span class="dc-tag">Điền từ · Giữ thứ tự câu</span>' : sec.passage ? ' <span class="dc-tag">Đọc hiểu</span>' : ''}</div>
-     ${!sec.cloze && sec.items.length > 1 ? '<label class="sm-lock"><input type="checkbox" data-seclock="' + si + '" ' + (sec.lockOrder ? 'checked' : '') + '>Khóa thứ tự câu</label>' : ''}
+function renderSampleWork() {
+ const host = $('#sampleWork');
+ if (!host || !exam?.sample) return;
+ const has = sampleValid(exam);
+ const curSub = exam.subject || 'TOÁN HỌC';
+ const subChips = sampleSubjects.slice(0, 10).map(s =>
+  '<button type="button" class="' + (curSub.toUpperCase() === s ? 'selected' : '') + '" data-do="pickSubject" data-v="' + esc(s) + '">' + esc(s) + '</button>'
+ ).join('');
+
+ const guideHtml = sampleWorkGuideOpen ? `
+  <div class="sm-work-guide">
+   <div class="sm-wg-head">
+    <b>Hướng dẫn sử dụng nhanh · Văn phòng &amp; Đa môn (v2.2)</b>
+    <button type="button" class="ico" data-do="closeGuide" aria-label="Đóng hướng dẫn">${icon('close')}</button>
+   </div>
+   <ol class="guide">
+    <li>Chọn 1 hoặc nhiều tệp (.docx, .doc, .pdf, ảnh OCR, .txt) hoặc dán trực tiếp đề vào khung bên dưới, rồi bấm <b>Phân tích &amp; Tạo đề ngay</b>.</li>
+    <li>Toàn bộ tùy chọn <b>Đề &amp; Đảo</b>, <b>Trang in</b> (số trang, đường kẻ, logo, Quốc hiệu, khung điểm, chữ ký, 2 cột, phiếu tô) và <b>Công cụ</b> (Tìm &amp; thay thế, chia điểm, ZIP nhiều mã, lọc trùng, tách đề, sao lưu JSON) đều hiện sẵn bên cột trái — chỉnh là thấy ngay trên giấy A4.</li>
+    <li>Bấm tab <b>Nhập &amp; Sửa đề</b> (hoặc bấm trực tiếp vào bất kỳ câu hỏi / đoạn văn nào trên tờ A4) để đổi đáp án đúng, sửa câu hỏi hoặc nhập thêm file.</li>
+   </ol>
+  </div>` : '';
+
+ const importCardHtml = `
+  <details class="sm-work-card" id="smImportAcc" ${!has || sampleWorkWordOnly ? 'open' : ''}>
+   <summary class="sm-wc-sum">
+    <div>
+     <b>${icon('folder')}Nhập / Gộp file đề mẫu (Word, PDF, Ảnh OCR, TXT)</b>
+     <small>${has ? 'Đang có ' + exam.qs.length + ' câu · Bấm để mở rộng nhập đề mới hoặc gộp thêm file' : 'Dùng cho mọi môn: Toán, Lý, Hóa, Sinh, Văn, Sử, Địa, Tin học, Tiếng Anh, KHTN…'}</small>
     </div>
-    ${sec.dir ? '<p class="dc-muted sm-sec-dir">' + esc(sec.dir) + '</p>' : ''}
-    ${sec.passage ? '<div class="sm-passage-preview">' + (sec.title ? '<b>' + esc(sec.title) + '</b>\n' : '') + midText(sec.passage) + '</div>' : ''}
-    ${sec.items.map((q, qi) => `
-     <article class="dc-entry" data-si="${si}" data-qi="${qi}">
-      <div class="dc-entry-top">
-       <label><b>Câu ${q.origN}</b> ${q.open ? '<span class="pill">Tự luận</span>' : ''}</label>
-       ${!q.open ? '<label class="sm-lock"><input type="checkbox" data-qlock="1" ' + (q.lockChoices ? 'checked' : '') + '>Không đảo đáp án</label>' : ''}
-       <button type="button" class="subtle" data-editq="1">${icon('pen')}Sửa</button>
-       <button type="button" class="ico danger" data-delq="1" title="Xóa câu">${icon('trash')}</button>
+    ${!has ? '<span class="pill">Miễn phí · Cục bộ 100%</span>' : ''}
+   </summary>
+   <div class="sm-wc-body">
+    ${!has ? `<div class="sm-sub-strip"><span class="label">Chọn nhanh môn học:</span><div class="chiprow" style="margin-top:6px">${subChips}</div></div>` : ''}
+    <div id="smDrop" class="dc-drop">
+     <input hidden type="file" id="smFiles" multiple accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt">
+     <button type="button" id="smBrowse" class="btn primary">${icon('folder')}Chọn 1 hoặc nhiều tệp</button>
+     <div><b>Kéo thả file đề mẫu vào đây (chọn nhiều file để gộp đề)</b><p>Hỗ trợ Word (.docx, .doc), PDF, ảnh chụp OCR, TXT · Tối đa 25 MB/tệp · Tự nhận đáp án tô vàng, gạch chân, chữ đỏ, dấu *</p></div>
+    </div>
+    <p class="dc-status" id="smProgress" role="status">${esc(sampleWorkFiles.join(' · '))}</p>
+    <div class="dc-row">
+     <label for="smRaw">Nội dung đề / văn bản gốc</label>
+     <button type="button" id="smClean" class="subtle">Chuẩn hóa văn bản</button>
+     <button type="button" id="smExampleVn" class="subtle">Nạp ví dụ Đa môn (VN)</button>
+     <button type="button" id="smExample" class="subtle">Nạp ví dụ Tiếng Anh</button>
+     <button type="button" id="smClear" class="subtle">Xóa ô nhập</button>
+    </div>
+    <textarea id="smRaw" class="control" rows="${has ? 6 : 9}" maxlength="550000" spellcheck="false" placeholder="Tải file ở trên hoặc dán trực tiếp toàn bộ đề thi mẫu vào đây…&#10;Câu 1: Đơn vị đo cường độ dòng điện trong hệ SI là gì?&#10;A. Vôn (V)   *B. Ampe (A)   C. Ôm (Ω)   D. Oát (W)">${esc(sampleWorkRaw)}</textarea>
+    <label class="sm-in-lbl" style="margin-top:8px">Bảng đáp án bổ sung (nếu đáp án nằm tách riêng ngoài đề)
+     <input class="control" id="smKeys" placeholder="VD: 1.B   2.C   3.A   4.D" value="${esc(sampleWorkKeys)}" maxlength="5000">
+    </label>
+    <div class="sm-import-foot">
+     <label class="checkline"><input type="checkbox" id="smWorkWordOnly" ${sampleWorkWordOnly ? 'checked' : ''}>Chỉ chuyển Word A4 sạch (giữ nguyên thứ tự gốc, không đảo)</label>
+     <div class="flex" style="gap:8px;flex-wrap:wrap">
+      ${!has ? `<button type="button" class="btn" data-do="sampleQuickDemoVn">${icon('sparkles')}Mở ngay đề Đa môn (VN)</button><button type="button" class="btn" data-do="sampleQuickDemo">${icon('book')}Mở ngay đề Tiếng Anh</button>` : ''}
+      <button type="button" class="btn primary" data-do="sampleBuildNow">${icon('sparkles')}Phân tích &amp; Tạo đề ngay</button>
+     </div>
+    </div>
+   </div>
+  </details>`;
+
+ let editorHtml = '';
+ if (has) {
+  const mc = exam.qs.filter(q => q.choices.length);
+  const withKey = mc.filter(q => !!q.answer).length;
+  const openCnt = exam.qs.length - mc.length;
+  const secListHtml = exam.blocks.map((b, si) => {
+   const label = b.heading || b.title || ('Phần ' + (si + 1));
+   const srcSec = exam.sample.sections?.[si];
+   return `
+    <div class="sm-sec-box" data-edit-sec="${si}">
+     <div class="sm-sec-head">
+      <div><b>${esc(label)}</b>${b.cloze ? ' <span class="dc-tag">Điền từ · Giữ thứ tự</span>' : b.text ? ' <span class="dc-tag">Đọc hiểu</span>' : ''}</div>
+      <div class="flex" style="gap:10px">
+       ${!b.cloze && b.items.length > 1 ? '<label class="sm-lock"><input type="checkbox" data-seclock="' + si + '" ' + (b.lockOrder ? 'checked' : '') + '>Khóa thứ tự câu</label>' : ''}
       </div>
-      ${q.q ? '<div class="dc-stem">' + lines(q.q) + '</div>' : ''}
-      ${!q.open
-       ? '<div class="dc-choice-list">' + q.choices.map((c, ci) => '<button type="button" data-pick="' + ci + '" aria-pressed="' + (q.key === ci) + '"><b>' + ABCD[ci] + '.</b> <span>' + esc(c) + '</span></button>').join('') + '</div>'
-       : '<div class="sm-open-ans">' + (q.prefix ? '<span>→ ' + esc(q.prefix) + ' …</span>' : '') + '<small>Đáp án gợi ý: ' + esc(q.answer || '(chưa có)') + '</small></div>'}
-      <div class="dc-edit" hidden>
-       <label>Nội dung câu hỏi<textarea class="control" data-field="q" rows="2">${esc(q.q)}</textarea></label>
-       ${!q.open
-        ? '<div class="dc-grid">' + q.choices.map((c, ci) => '<label>' + ABCD[ci] + '<input class="control" data-opt="' + ci + '" value="' + esc(c) + '"></label>').join('') + '</div>'
-        : '<label>Cụm từ gợi ý đầu dòng<input class="control" data-field="prefix" value="' + esc(q.prefix || '') + '"></label><label>Đáp án gợi ý<textarea class="control" data-field="answer" rows="2">' + esc(q.answer || '') + '</textarea></label>'}
+     </div>
+     <details class="sm-inline-ed" ${si === sampleWorkFocusSec ? 'open' : ''}>
+      <summary>Sửa tiêu đề, yêu cầu hoặc đoạn văn của phần này</summary>
+      <div class="sm-inline-ed-body">
+       <div class="sm-mini-grid">
+        <label class="sm-in-lbl">Tiêu đề phần<input class="control" data-secfield="heading" data-si="${si}" value="${esc(b.heading || '')}" maxlength="140"></label>
+        <label class="sm-in-lbl">Tiêu đề bài đọc (nếu có)<input class="control" data-secfield="title" data-si="${si}" value="${esc(b.title || '')}" maxlength="140"></label>
+       </div>
+       <label class="sm-in-lbl">Yêu cầu / Hướng dẫn<input class="control" data-secfield="dir" data-si="${si}" value="${esc(b.dir || '')}" maxlength="300"></label>
+       <label class="sm-in-lbl">Nội dung đoạn văn (nếu có)<textarea class="control" data-secfield="text" data-si="${si}" rows="${b.text ? 5 : 2}" maxlength="6000">${esc(b.text || '')}</textarea></label>
       </div>
-     </article>`).join('')}
-   </div>`;
-  });
-  $('#smReviewList').innerHTML = html;
-  updateSummary();
+     </details>
+     ${b.items.map((q, qi) => {
+      const open = !q.choices.length;
+      const curKeyIdx = open ? -1 : q.choices.indexOf(q.answer);
+      const srcQ = srcSec?.items?.find(x => x.origN === q.origN);
+      const lockedQ = !!srcQ?.lockChoices;
+      return `
+       <article class="dc-entry" data-si="${si}" data-qi="${qi}" data-edit-qn="${q.n}">
+        <div class="dc-entry-top">
+         <label><b>Câu ${q.n}</b>${q.origN && q.origN !== q.n ? ' <span class="sm-tag-ref">Gốc ' + q.origN + '</span>' : ''} ${open ? '<span class="pill">Tự luận</span>' : ''}</label>
+         ${!open ? '<label class="sm-lock"><input type="checkbox" data-qlock="1" ' + (lockedQ ? 'checked' : '') + '>Không đảo đáp án</label>' : ''}
+         <button type="button" class="ico danger" data-delq="1" title="Xóa câu ${q.n}">${icon('trash')}</button>
+        </div>
+        ${q.q ? '<div class="dc-stem">' + lines(q.q) + '</div>' : ''}
+        ${!open
+         ? '<div class="dc-choice-list">' + q.choices.map((c, ci) => '<button type="button" data-pick="' + ci + '" aria-pressed="' + (curKeyIdx === ci) + '"><b>' + ABCD[ci] + '.</b> <span>' + esc(c) + '</span></button>').join('') + '</div>'
+         : '<div class="sm-open-ans">' + (q.prefix ? '<span>→ ' + esc(q.prefix) + ' …</span>' : '') + '<small>Đáp án gợi ý: ' + esc(q.answer || '(chưa có)') + '</small></div>'}
+        <details class="sm-inline-ed sm-q-ed" ${q.n === sampleWorkFocusQ ? 'open' : ''}>
+         <summary>Sửa nội dung câu ${q.n}</summary>
+         <div class="sm-inline-ed-body">
+          <label class="sm-in-lbl">Nội dung câu hỏi<textarea class="control" data-field="q" rows="${q.ordering ? 5 : 2}" maxlength="1800">${esc(q.q || '')}</textarea></label>
+          ${!open
+           ? '<div class="sm-mini-grid">' + q.choices.map((c, ci) => '<label class="sm-in-lbl">Phương án ' + ABCD[ci] + '<input class="control" data-opt="' + ci + '" value="' + esc(c) + '" maxlength="450"></label>').join('') + '</div>'
+           : '<label class="sm-in-lbl">Cụm từ gợi ý đầu dòng<input class="control" data-field="prefix" value="' + esc(q.prefix || '') + '" maxlength="150"></label><label class="sm-in-lbl">Đáp án gợi ý<textarea class="control" data-field="answer" rows="2" maxlength="1000">' + esc(q.answer || '') + '</textarea></label>'}
+         </div>
+        </details>
+       </article>`;
+     }).join('')}
+    </div>`;
+  }).join('');
+
+  editorHtml = `
+   <section class="sm-work-card sm-work-editor">
+    <div class="sm-we-head">
+     <div>
+      <b>Chỉnh sửa trực tiếp câu hỏi &amp; đáp án</b>
+      <div class="muted" id="smWorkSummary">${exam.qs.length} câu · ${mc.length} trắc nghiệm (${withKey} có đáp án${withKey < mc.length ? ', <span class="bad">' + (mc.length - withKey) + ' chưa chọn</span>' : ''})${openCnt ? ' · ' + openCnt + ' tự luận' : ''}</div>
+     </div>
+     <div class="flex" style="gap:8px">
+      <button type="button" class="btn sm" data-do="key">${icon('key')}Xem đáp án A4</button>
+      <button type="button" class="btn sm primary" data-do="exam">${icon('file')}Xem bản A4</button>
+     </div>
+    </div>
+    ${sampleWorkScanned ? '<p class="dc-warning" style="margin:8px 0 0">Đề được nhận dạng từ ảnh (OCR). Bấm vào từng câu bên dưới để rà soát nhanh.</p>' : ''}
+    <p class="muted" style="margin:6px 0 10px">Bấm trực tiếp vào phương án <b>A, B, C, D</b> để đặt đáp án đúng. Mọi sửa đổi tự động lưu và cập nhật ngay lên trang A4.</p>
+    <div id="smWorkList">${secListHtml}</div>
+   </section>`;
  }
 
- const box = $('#smReviewList');
- box.onclick = ev => {
+ host.innerHTML = guideHtml + importCardHtml + editorHtml;
+ bindSampleWorkEvents(host);
+}
+
+function bindSampleWorkEvents(host) {
+ const raw = host.querySelector('#smRaw');
+ const keys = host.querySelector('#smKeys');
+ const progress = host.querySelector('#smProgress');
+ const drop = host.querySelector('#smDrop');
+ const browse = host.querySelector('#smBrowse');
+ const fileInput = host.querySelector('#smFiles');
+ const wordOnlyChk = host.querySelector('#smWorkWordOnly');
+
+ if (raw) raw.oninput = () => { sampleWorkRaw = raw.value; };
+ if (keys) keys.oninput = () => { sampleWorkKeys = keys.value; };
+ if (wordOnlyChk) wordOnlyChk.onchange = () => { sampleWorkWordOnly = wordOnlyChk.checked; };
+
+ if (browse && fileInput) browse.onclick = () => fileInput.click();
+ host.querySelector('#smClean')?.addEventListener('click', () => {
+  if (!raw?.value.trim()) return;
+  raw.value = sampleCleanText(raw.value);
+  sampleWorkRaw = raw.value;
+  if (progress) progress.textContent = 'Đã làm sạch khoảng trắng thừa, ký tự rác và chuẩn hóa dấu câu.';
+ });
+ host.querySelector('#smExampleVn')?.addEventListener('click', () => {
+  raw.value = sampleDemoVietnamese();
+  sampleWorkRaw = raw.value;
+  if (keys) { keys.value = ''; sampleWorkKeys = ''; }
+  sampleWorkFiles = ['De-mau-Da-mon-VN.docx'];
+  sampleWorkScanned = false;
+  if (progress) progress.textContent = 'Đã nạp ví dụ Đa môn (Tiếng Việt · 10 câu). Bấm “Phân tích & Tạo đề ngay” để xem bản A4.';
+  raw.scrollTop = 0;
+ });
+ host.querySelector('#smExample')?.addEventListener('click', () => {
+  raw.value = sampleDemoText();
+  sampleWorkRaw = raw.value;
+  if (keys) { keys.value = ''; sampleWorkKeys = ''; }
+  sampleWorkFiles = ['De-mau-Tieng-Anh-10.docx'];
+  sampleWorkScanned = false;
+  if (progress) progress.textContent = 'Đã nạp ví dụ Tiếng Anh (15 câu). Bấm “Phân tích & Tạo đề ngay” để xem bản A4.';
+  raw.scrollTop = 0;
+ });
+ host.querySelector('#smClear')?.addEventListener('click', () => {
+  raw.value = ''; sampleWorkRaw = '';
+  if (keys) { keys.value = ''; sampleWorkKeys = ''; }
+  sampleWorkFiles = []; sampleWorkScanned = false;
+  if (progress) progress.textContent = '';
+  raw.focus();
+ });
+
+ const readFiles = async files => {
+  if (!files?.length || sampleWorkCtx.busy) return;
+  sampleWorkCtx.busy = true;
+  progress?.classList.remove('bad');
+  if (browse) browse.disabled = true;
+  if (raw) raw.readOnly = true;
+  const errors = [];
+  for (const [idx, file] of [...files].entries()) {
+   sampleWorkCtx.report = msg => { if (progress) progress.textContent = (idx + 1) + '/' + files.length + ' · ' + file.name + ' · ' + msg; };
+   sampleWorkCtx.report('Đang đọc…');
+   try {
+    const text = (await outlineFiles.extract(file, sampleWorkCtx)).trim();
+    if (!text) throw Error('Không tìm thấy chữ trong tệp.');
+    if (text.length + raw.value.length > 549990) throw Error('Nội dung quá dài.');
+    raw.value = (raw.value.trim() + '\n\n' + text).trim();
+    sampleWorkRaw = raw.value;
+    sampleWorkScanned ||= !!sampleWorkCtx.ocr;
+    sampleWorkFiles.push(file.name);
+   } catch (e) {
+    errors.push(file.name + ' · ' + (e.name === 'PasswordException' ? 'PDF có mật khẩu.' : e.message || 'Không đọc được tệp.'));
+   }
+  }
+  if (sampleWorkCtx.worker) { sampleWorkCtx.worker.terminate(); sampleWorkCtx.worker = null; }
+  sampleWorkCtx.busy = false;
+  if (browse) browse.disabled = false;
+  if (raw) raw.readOnly = false;
+  if (progress) {
+   progress.textContent = [...sampleWorkFiles, ...errors, ...(sampleWorkScanned ? ['Đã OCR từ ảnh — hãy kiểm tra lại chữ và đáp án.'] : [])].join(' · ');
+   progress.classList.toggle('bad', errors.length > 0);
+  }
+  if (fileInput) fileInput.value = '';
+  raw?.scrollTo(0, 0);
+ };
+
+ if (fileInput) fileInput.onchange = ev => readFiles(ev.target.files);
+ if (drop) {
+  drop.ondragover = ev => { ev.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = ev => { ev.preventDefault(); drop.classList.remove('over'); readFiles(ev.dataTransfer.files); };
+ }
+ if (raw) raw.onpaste = ev => { if (ev.clipboardData?.files?.length) { ev.preventDefault(); readFiles(ev.clipboardData.files); } };
+
+ const list = host.querySelector('#smWorkList');
+ if (!list) return;
+
+ const updateWorkSummary = () => {
+  const sumEl = host.querySelector('#smWorkSummary');
+  if (!sumEl) return;
+  const mc = exam.qs.filter(q => q.choices.length);
+  const withKey = mc.filter(q => !!q.answer).length;
+  const openCnt = exam.qs.length - mc.length;
+  sumEl.innerHTML = `${exam.qs.length} câu · ${mc.length} trắc nghiệm (${withKey} có đáp án${withKey < mc.length ? ', <span class="bad">' + (mc.length - withKey) + ' chưa chọn</span>' : ''})${openCnt ? ' · ' + openCnt + ' tự luận' : ''}`;
+ };
+
+ list.onclick = ev => {
   const btn = ev.target.closest('button');
   if (!btn) return;
   const art = btn.closest('.dc-entry');
   if (!art) return;
-  const si = +art.dataset.si, qi = +art.dataset.qi, q = state.sections[si].items[qi];
+  const si = +art.dataset.si, qi = +art.dataset.qi;
+  const b = exam.blocks[si], q = b?.items?.[qi];
+  if (!q) return;
   if (btn.dataset.pick !== undefined) {
    const ci = +btn.dataset.pick;
-   q.key = q.key === ci ? -1 : ci;
-   q.answer = q.key >= 0 ? q.choices[q.key] : '';
-   art.querySelectorAll('[data-pick]').forEach(el => el.setAttribute('aria-pressed', String(+el.dataset.pick === q.key)));
-   updateSummary();
-  } else if (btn.dataset.editq) {
-   const ed = art.querySelector('.dc-edit');
-   ed.hidden = !ed.hidden;
-   btn.innerHTML = ed.hidden ? icon('pen') + 'Sửa' : 'Xong';
+   const curIdx = q.choices.indexOf(q.answer);
+   const nextIdx = curIdx === ci ? -1 : ci;
+   q.answer = nextIdx >= 0 ? q.choices[nextIdx] : '';
+   syncSourceQuestion(q.origN, srcQ => {
+    const idx = q.answer ? srcQ.choices.indexOf(q.answer) : -1;
+    srcQ.key = idx;
+    srcQ.answer = idx >= 0 ? srcQ.choices[idx] : '';
+   });
+   art.querySelectorAll('[data-pick]').forEach(el => el.setAttribute('aria-pressed', String(+el.dataset.pick === nextIdx)));
+   exam.edited = true;
+   put(sampleDraftKey, exam);
+   updateWorkSummary();
   } else if (btn.dataset.delq) {
-   state.sections[si].items.splice(qi, 1);
-   drawList();
+   const origN = q.origN;
+   b.items.splice(qi, 1);
+   if (exam.sample.sections) {
+    exam.sample.sections.forEach(s => { s.items = s.items.filter(it => it.origN !== origN); });
+    exam.sample.sections = exam.sample.sections.filter(s => s.items.length > 0);
+   }
+   renumberSampleExam(exam);
+   exam.edited = true;
+   render();
+   notify('Đã xóa câu hỏi và đánh lại số thứ tự.');
   }
  };
- box.onchange = ev => {
+
+ list.onchange = ev => {
   const el = ev.target;
   if (el.dataset.seclock !== undefined) {
-   state.sections[+el.dataset.seclock].lockOrder = el.checked;
+   const si = +el.dataset.seclock;
+   if (exam.blocks[si]) exam.blocks[si].lockOrder = el.checked;
+   if (exam.sample.sections?.[si]) exam.sample.sections[si].lockOrder = el.checked;
+   put(sampleDraftKey, exam);
    return;
   }
   const art = el.closest('.dc-entry');
   if (!art) return;
-  const q = state.sections[+art.dataset.si].items[+art.dataset.qi];
-  if (el.dataset.qlock) q.lockChoices = el.checked;
+  const q = exam.blocks[+art.dataset.si]?.items?.[+art.dataset.qi];
+  if (q && el.dataset.qlock) {
+   syncSourceQuestion(q.origN, srcQ => { srcQ.lockChoices = el.checked; });
+   put(sampleDraftKey, exam);
+  }
  };
- box.oninput = ev => {
-  const el = ev.target, art = el.closest('.dc-entry');
+
+ list.oninput = ev => {
+  const el = ev.target;
+  if (el.dataset.secfield) {
+   const si = +el.dataset.si, fld = el.dataset.secfield;
+   const b = exam.blocks[si], srcSec = exam.sample.sections?.[si];
+   if (!b) return;
+   b[fld] = el.value;
+   if (srcSec) {
+    if (fld === 'text') srcSec.passage = el.value;
+    else srcSec[fld] = el.value;
+   }
+   if (fld === 'heading' || fld === 'title') {
+    const headB = el.closest('.sm-sec-box')?.querySelector('.sm-sec-head b');
+    if (headB) headB.textContent = b.heading || b.title || ('Phần ' + (si + 1));
+   }
+   exam.edited = true;
+   put(sampleDraftKey, exam);
+   return;
+  }
+  const art = el.closest('.dc-entry');
   if (!art) return;
-  const q = state.sections[+art.dataset.si].items[+art.dataset.qi];
+  const q = exam.blocks[+art.dataset.si]?.items?.[+art.dataset.qi];
+  if (!q) return;
   if (el.dataset.opt !== undefined) {
    const ci = +el.dataset.opt;
+   const oldVal = q.choices[ci];
+   const wasAns = q.answer && q.answer === oldVal;
    q.choices[ci] = el.value;
-   art.querySelectorAll('[data-pick] span')[ci].textContent = el.value;
-   if (q.key === ci) q.answer = el.value;
+   if (wasAns) q.answer = el.value;
+   const span = art.querySelectorAll('[data-pick] span')[ci];
+   if (span) span.textContent = el.value;
+   syncSourceQuestion(q.origN, srcQ => {
+    const idx = srcQ.choices.indexOf(oldVal);
+    if (idx >= 0) {
+     srcQ.choices[idx] = el.value;
+     if (srcQ.key === idx) srcQ.answer = el.value;
+    } else if (ci < srcQ.choices.length) {
+     srcQ.choices[ci] = el.value;
+     if (srcQ.key === ci) srcQ.answer = el.value;
+    }
+   });
   } else if (el.dataset.field === 'q') {
    q.q = el.value;
+   q.standalone = !!q.q;
    const stem = art.querySelector('.dc-stem');
    if (stem) stem.innerHTML = lines(el.value);
+   syncSourceQuestion(q.origN, srcQ => { srcQ.q = el.value; });
   } else if (el.dataset.field === 'answer') {
    q.answer = el.value;
+   const ansSmall = art.querySelector('.sm-open-ans small');
+   if (ansSmall) ansSmall.textContent = 'Đáp án gợi ý: ' + (el.value || '(chưa có)');
+   syncSourceQuestion(q.origN, srcQ => { srcQ.answer = el.value; });
   } else if (el.dataset.field === 'prefix') {
    q.prefix = el.value;
-  }
- };
-
- drawList();
-}
-
-function sampleEditQuestion(n) {
- const item = exam.qs[n - 1];
- if (!item) return;
- const open = !item.choices.length;
- let body = '<p class="mid-excerpt">Câu gốc số ' + item.origN + (item.origLetter ? ' · Đáp án gốc: ' + item.origLetter : '') + '</p>';
- body += input(item.ordering ? 'Các câu cần sắp xếp' : 'Nội dung câu hỏi', 'q', item.q, 'rows="' + (item.ordering ? 7 : 3) + '" maxlength="1800"', true);
- if (open) {
-  body += input('Cụm từ cho sẵn ở dòng trả lời', 'prefix', item.prefix || '', 'maxlength="120"') +
-   input('Đáp án gợi ý', 'answer', item.answer || '', 'rows="2" maxlength="1000"', true);
- } else {
-  const curIdx = item.choices.indexOf(item.answer);
-  body += '<div class="label">Chọn đáp án đúng (có thể để trống nếu chưa có)</div><div class="option-grid mid-options">' +
-   item.choices.map((v, i) => '<div class="opt-edit"><label><input type="radio" value="' + i + '" name="answer" ' + (curIdx === i ? 'checked' : '') + '> ' + ABCD[i] + '</label><input class="control" aria-label="Đáp án ' + ABCD[i] + '" name="opt' + i + '" value="' + esc(v) + '" maxlength="420" required></div>').join('') +
-   '</div>';
- }
- modal('Chỉnh sửa câu ' + n, body, 'Lưu thay đổi', v => {
-  if (open) {
-   item.q = v.q.trim();
-   item.prefix = (v.prefix || '').trim();
-   item.answer = (v.answer || '').trim();
-  } else {
-   const choices = item.choices.map((_, k) => v['opt' + k].trim());
-   if (choices.some(a => !a)) return 'Nhập đủ bốn phương án A, B, C, D.';
-   item.q = v.q.trim();
-   item.standalone = !!item.q;
-   item.choices = choices;
-   item.answer = v.answer !== undefined && v.answer !== '' ? choices[+v.answer] : '';
+   syncSourceQuestion(q.origN, srcQ => { srcQ.prefix = el.value; });
   }
   exam.edited = true;
-  render();
-  notify('Đã cập nhật câu ' + n + '.');
- }, '', true);
-}
-
-function sampleEditSection(i) {
- const b = exam.blocks[i];
- if (!b) return;
- modal('Sửa đoạn văn / tiêu đề phần',
-  input('Tiêu đề phần', 'heading', b.heading || '', 'maxlength="140"') +
-  input('Yêu cầu / Hướng dẫn', 'dir', b.dir || '', 'maxlength="300"') +
-  input('Tiêu đề bài đọc', 'title', b.title || '', 'maxlength="140"') +
-  input('Nội dung đoạn văn', 'text', b.text || '', 'rows="10" maxlength="6000"', true),
-  'Lưu thay đổi', v => {
-   b.heading = v.heading.trim();
-   b.dir = v.dir.trim();
-   b.title = v.title.trim();
-   b.text = v.text.trim();
-   exam.edited = true;
-   render();
-   notify('Đã cập nhật nội dung phần.');
-  }, '', true);
+  put(sampleDraftKey, exam);
+ };
 }
 
 function sampleSummaryDoc(exams) {
@@ -1357,71 +1326,14 @@ function sampleSummaryDoc(exams) {
  return wordPackage(body, foot, xml, ns, rel, pack, []);
 }
 
-function sampleBatchDialog() {
- if (!sampleValid(exam)) return notify('Hãy nhập file đề mẫu trước.');
- const body = `
-  <p class="muted">Sinh cùng lúc nhiều mã đề khác nhau từ đề mẫu hiện tại và tải về trong một tệp ZIP.</p>
-  <div class="split">
-   ${input('Số lượng mã đề (2–20)', 'count', 4, 'type="number" min="2" max="20" required')}
-   ${input('Mã đề bắt đầu', 'startCode', exam.code || '101', 'maxlength="6" required')}
-  </div>
-  <div class="sm-opt-box">
-   <b>Tệp có trong gói ZIP</b>
-   <label class="checkline"><input type="checkbox" name="incStudent" checked>Bản học sinh (.docx) cho từng mã đề</label>
-   <label class="checkline"><input type="checkbox" name="incTeacher" checked>Bản giáo viên có đáp án (.docx) cho từng mã đề</label>
-   <label class="checkline"><input type="checkbox" name="incSummary" checked>Bảng đáp án tổng hợp tất cả mã đề (.docx)</label>
-   <label class="checkline"><input type="checkbox" name="incCsv" checked>Bảng đáp án Excel (.csv) cho phần mềm chấm điểm</label>
-  </div>`;
- modal('Tạo nhiều mã đề (.zip)', body, 'Tải gói ZIP', v => {
-  const count = Math.max(2, Math.min(20, +v.count || 4));
-  const startCode = (v.startCode || '101').trim();
-  const incStudent = !!v.incStudent;
-  const incTeacher = !!v.incTeacher;
-  const incSummary = !!v.incSummary;
-  const incCsv = !!v.incCsv;
-  if (!incStudent && !incTeacher && !incSummary && !incCsv) return 'Chọn ít nhất một loại tệp để xuất.';
-
-  const srcCfg = {
-   school: exam.school,
-   title: exam.title,
-   year: exam.year,
-   subject: exam.subject,
-   g: exam.g,
-   mins: exam.mins,
-   fileName: exam.sample.fileName,
-   options: exam.sample.options,
-   layout: exam.sample.layout,
-   sections: exam.sample.sections
-  };
-
-  const baseSeed = (Date.now() ^ 0x5f3759df) >>> 0;
-  const variants = [];
-  const files = {};
-  for (let i = 0; i < count; i++) {
-   const code = i === 0 ? startCode : sampleNextCode(startCode, i);
-   const ex = sampleBuildExam(srcCfg, exam, (baseSeed + Math.imul(i + 1, 2654435761)) >>> 0, code);
-   variants.push(ex);
-   if (incStudent) files['De-ma-' + code + '-Hoc-sinh.docx'] = midDoc(ex, false);
-   if (incTeacher) files['De-ma-' + code + '-Giao-vien.docx'] = midDoc(ex, true);
-  }
-  if (incSummary) files['Bang-dap-an-tong-hop.docx'] = sampleSummaryDoc(variants);
-  if (incCsv) files['Bang-dap-an-Excel.csv'] = buildExcelAnswerCsv(variants);
-
-  const blob = new Blob([storedZip(files)], { type: 'application/zip' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'Bo-de-mau-' + count + '-ma-de.zip';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  notify('Đã tạo gói ZIP gồm ' + count + ' mã đề (' + variants.map(x => x.code).join(', ') + ').');
- });
-}
-
 function sampleRegenerate(onlyAnswers = false) {
- if (!sampleValid(exam)) return openSampleImport();
+ if (!sampleValid(exam)) {
+  if (sampleWorkRaw.trim()) return buildFromSampleWorkbench();
+  sampleWorkOpen = true;
+  render(true);
+  notify('Hãy chọn file, dán nội dung đề hoặc bấm “Thử đề Đa môn (VN)”.');
+  return;
+ }
  const savedOpt = clone(exam.sample.options);
  const runOpt = onlyAnswers
   ? { ...savedOpt, shuffleAnswers: true, shuffleQuestions: false }
@@ -1435,11 +1347,13 @@ function sampleRegenerate(onlyAnswers = false) {
   mins: exam.mins,
   fileName: exam.sample.fileName,
   options: runOpt,
+  layout: exam.sample.layout,
   sections: exam.sample.sections
  };
  exam = sampleBuildExam(srcCfg, exam);
  exam.sample.applied = clone(runOpt);
  exam.sample.options = savedOpt;
+ sampleWorkOpen = false;
  answerTab = false;
  render(true);
  if (innerWidth <= 920) $('#preview').scrollIntoView({ behavior: 'smooth' });
@@ -1447,12 +1361,36 @@ function sampleRegenerate(onlyAnswers = false) {
 }
 
 function sampleHandle(action, i, rawVal) {
+ if (runOfficeInlineAction(action, rawVal)) return true;
  switch (action) {
-  case 'sampleImport': openSampleImport(false, false); return true;
-  case 'sampleImportClean': openSampleImport(true, true); return true;
+  case 'sampleWorkTab':
+   sampleWorkOpen = true;
+   render(true);
+   return true;
+  case 'sampleImport':
+   sampleWorkOpen = true;
+   sampleWorkWordOnly = false;
+   render(true);
+   setTimeout(() => { $('#smImportAcc')?.setAttribute('open', ''); $('#smRaw')?.focus(); }, 20);
+   return true;
+  case 'sampleImportClean':
+   sampleWorkOpen = true;
+   sampleWorkWordOnly = true;
+   render(true);
+   setTimeout(() => { $('#smImportAcc')?.setAttribute('open', ''); $('#smRaw')?.focus(); }, 20);
+   notify('Đã bật chế độ Chỉ chuyển Word sạch (không đảo). Chọn file hoặc dán văn bản ở bên phải.');
+   return true;
+  case 'sampleBuildNow':
+   buildFromSampleWorkbench();
+   return true;
+  case 'closeGuide':
+   sampleWorkGuideOpen = false;
+   renderSampleWork();
+   return true;
   case 'pickSubject': {
    const sub = String(rawVal || '').trim();
    if (sub) {
+    sampleCustomSubOpen = false;
     exam.subject = sub;
     const L = sampleLayout(exam), isEn = isEnglishSubject(sub);
     L.qPrefix = isEn ? 'Question' : 'Câu';
@@ -1468,7 +1406,7 @@ function sampleHandle(action, i, rawVal) {
    if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(link).then(() => notify('Đã sao chép link Văn phòng · Đa môn để gửi đồng nghiệp!'));
    } else {
-    prompt('Sao chép liên kết chia sẻ công cụ Văn phòng · Đa môn:', link);
+    notify('Sao chép liên kết: ' + link);
    }
    return true;
   }
@@ -1492,42 +1430,104 @@ function sampleHandle(action, i, rawVal) {
     layout: L,
     sections: parsed.sections
    };
+   sampleCustomSubOpen = false;
    exam = sampleBuildExam(srcCfg, exam, null, vn ? '202' : '102');
-   answerTab = false; zoom = 100; render(true);
-   notify(vn ? 'Đã mở đề mẫu Đa môn (Tiếng Việt) · Dùng thử các công cụ văn phòng ngay!' : 'Đã mở đề mẫu Tiếng Anh (15 câu)!');
+   sampleWorkOpen = false;
+   sampleWorkFocusQ = -1;
+   sampleWorkFocusSec = -1;
+   answerTab = false;
+   zoom = 100;
+   render(true);
+   notify(vn ? 'Đã mở đề mẫu Đa môn (Tiếng Việt) · Chỉnh trực tiếp ở cột trái!' : 'Đã mở đề mẫu Tiếng Anh (15 câu)!');
    return true;
   }
-  case 'smTab': sampleInspTab = i; sampleFields(exam); return true;
-  case 'sampleOffice': sampleOfficeDialog(0); return true;
-  case 'sampleTools': sampleToolsDialog(sampleValid(exam) ? 0 : 3); return true;
-  case 'sampleToolsTab': sampleToolsDialog(i); return true;
-  case 'sampleBatch': sampleBatchDialog(); return true;
+  case 'smTab':
+   sampleInspTab = i;
+   sampleFields(exam);
+   return true;
+  case 'sampleOffice':
+   sampleInspTab = 1;
+   sampleFields(exam);
+   return true;
+  case 'sampleTools':
+  case 'sampleToolsTab':
+   sampleInspTab = 2;
+   sampleFields(exam);
+   return true;
+  case 'sampleBatch':
+   sampleInspTab = 2;
+   sampleFields(exam);
+   setTimeout(() => {
+    const el = $('#smBatchCount');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus();
+   }, 30);
+   return true;
   case 'sampleCsv': exportSampleCsv(exam); return true;
   case 'sampleAzota': exportAzotaText(exam); return true;
   case 'sampleQuizizz': exportQuizizzCsv(exam); return true;
   case 'sampleShuffleOnly':
-   guardDraft(() => sampleRegenerate(true));
+   sampleRegenerate(true);
    return true;
   case 'generate':
-   if (!sampleValid(exam)) { openSampleImport(); return true; }
-   guardDraft(() => sampleRegenerate(false));
+   sampleRegenerate(false);
    return true;
-  case 'midQ': sampleEditQuestion(i); return true;
-  case 'midBlock': sampleEditSection(i); return true;
+  case 'jump':
+   if (sampleWorkOpen) { sampleWorkOpen = false; render(); }
+   jumpPart(i);
+   return true;
+  case 'headerEdit':
+   sampleInspTab = 0;
+   sampleFields(exam);
+   setTimeout(() => {
+    const el = $('#smHeadSchool');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus();
+   }, 30);
+   return true;
+  case 'midQ':
+   sampleWorkOpen = true;
+   sampleWorkFocusQ = i;
+   sampleWorkFocusSec = -1;
+   render();
+   setTimeout(() => {
+    const el = document.querySelector('[data-edit-qn="' + i + '"]');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+   }, 30);
+   return true;
+  case 'midBlock':
+   sampleWorkOpen = true;
+   sampleWorkFocusSec = i;
+   sampleWorkFocusQ = -1;
+   render();
+   setTimeout(() => {
+    const el = document.querySelector('[data-edit-sec="' + i + '"]');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+   }, 30);
+   return true;
   case 'reset':
-   confirmAction('Xóa đề mẫu đang soạn?', 'Xóa đề mẫu hiện tại để nhập tệp khác. Các đề đã lưu trong kho vẫn được giữ.', 'Đặt lại', () => {
-    exam = blankSample(exam.g);
-    answerTab = false;
-    zoom = 100;
-    render(true);
-   });
+   exam = blankSample(exam.g, exam.subject || 'TOÁN HỌC');
+   sampleWorkOpen = true;
+   sampleWorkRaw = '';
+   sampleWorkKeys = '';
+   sampleWorkFiles = [];
+   sampleWorkScanned = false;
+   sampleWorkWordOnly = false;
+   sampleWorkFocusQ = -1;
+   sampleWorkFocusSec = -1;
+   answerTab = false;
+   zoom = 100;
+   render(true);
+   notify('Đã đặt lại về màn hình trống.');
    return true;
   case 'help':
-   modal('Tạo đề từ file đề mẫu & Văn phòng', '<ol class="guide"><li>Chọn 1 hoặc nhiều tệp (.docx, .doc, .pdf, ảnh OCR hoặc .txt) để tạo đề mới hoặc gộp đề.</li><li>Bật <b>Đảo đáp án A–D</b> / <b>Đảo câu</b> để sinh mã đề mới, hoặc chọn <b>Chỉ chuyển Word sạch</b> để giữ nguyên thứ tự gốc.</li><li>Dùng mục <b>Văn phòng &amp; Trang in</b> để chọn nhanh mẫu (15 phút, Học kỳ chuẩn Sở, Phiếu 2 cột), đánh số trang, đường kẻ chân trang, logo trường, khung điểm, chữ ký duyệt đề và phiếu tô trắc nghiệm.</li><li>Dùng <b>Công cụ</b> để Tìm &amp; thay thế hàng loạt, chuẩn hóa văn bản, chia thang điểm tự động, lọc câu trùng, tách đề lớn thành nhiều đề nhỏ, và sao lưu/khôi phục toàn bộ dữ liệu (.json).</li><li>Ở mục <b>Xuất đề</b> có thể tải Word học sinh/giáo viên, in PDF, xuất bảng đáp án Excel (.csv), định dạng Azota/Quizizz hoặc gói ZIP nhiều mã đề.</li></ol>', null, null, '', true);
+   sampleWorkOpen = true;
+   sampleWorkGuideOpen = !sampleWorkGuideOpen;
+   render(true);
    return true;
  }
  if (['export', 'save', 'midDownload', 'midPrint', 'quickprint', 'key'].includes(action) && !sampleValid(exam)) {
-  notify('Hãy nhập file đề mẫu trước.');
+  notify('Hãy nhập đề hoặc bấm “Thử đề Đa môn (VN)” trước.');
   return true;
  }
  return false;
@@ -1538,18 +1538,16 @@ document.addEventListener('change', ev => {
  if (ev.target.id === 'smSubSelect') {
   const val = ev.target.value;
   if (val === '__custom__') {
-   modal('Nhập tên môn học / tài liệu', input('Tên môn học hoặc loại tài liệu', 'sub', exam.subject || '', 'required maxlength="60" placeholder="Ví dụ: TOÁN 12, HÓA HỌC 11, ĐỀ THI THỬ…" autofocus'), 'Áp dụng', v => {
-    const s = v.sub.trim();
-    if (!s) return 'Vui lòng nhập tên môn học.';
-    exam.subject = s.toUpperCase();
-    const L = sampleLayout(exam), isEn = isEnglishSubject(s);
-    L.qPrefix = isEn ? 'Question' : 'Câu';
-    L.endMark = isEn ? '— THE END —' : '— HẾT —';
-    exam.sample.layout = L;
-    render();
-   });
+   sampleCustomSubOpen = true;
+   sampleFields(exam);
+   setTimeout(() => {
+    const el = $('#smHeadSubCustom');
+    el?.focus();
+    el?.select?.();
+   }, 20);
    return;
   }
+  sampleCustomSubOpen = false;
   exam.subject = val;
   const L = sampleLayout(exam), isEn = isEnglishSubject(val);
   L.qPrefix = isEn ? 'Question' : 'Câu';
@@ -1567,22 +1565,5 @@ document.addEventListener('change', ev => {
   exam.sample.options.shuffleQuestions = $('#smOptQs').checked;
   exam.sample.options.keepFixedChoices = $('#smOptFixed').checked;
   put(sampleDraftKey, exam);
- }
- if (['smLayPage', 'smLayFootLine', 'smLayScore', 'smLaySheet', 'smLayTwoCol', 'smLayHeadStyle', 'smLayLineStyle', 'smLayPrefix', 'smLaySize'].includes(ev.target.id)) {
-  const L = sampleLayout(exam), id = ev.target.id;
-  if (id === 'smLayPage') L.showPageNum = ev.target.checked;
-  else if (id === 'smLayFootLine') L.footerLine = ev.target.checked;
-  else if (id === 'smLayScore') L.scoreBox = ev.target.checked;
-  else if (id === 'smLaySheet') L.answerSheet = ev.target.checked;
-  else if (id === 'smLayTwoCol') L.twoCol = ev.target.checked;
-  else if (id === 'smLayHeadStyle') L.headerStyle = ev.target.value;
-  else if (id === 'smLayLineStyle') {
-   const st = ev.target.value;
-   L.footerLine = st !== 'none';
-   if (st !== 'none') L.footerLineStyle = st;
-  } else if (id === 'smLayPrefix') L.qPrefix = ev.target.value;
-  else if (id === 'smLaySize') L.fontSize = +ev.target.value || 12;
-  exam.sample.layout = L;
-  render();
  }
 });
