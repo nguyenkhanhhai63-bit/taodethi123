@@ -328,7 +328,7 @@ function exportQuizizzCsv(e) {
 /* ---------- 4-Tab Office & Page Setup Dialog ---------- */
 
 function sampleOfficeDialog(initialTab = 0) {
- if (!sampleValid(exam)) return notify('Hãy nhập file đề mẫu trước.');
+ if (!exam?.sample) return notify('Hãy chuyển sang chế độ Từ file đề mẫu để cấu hình.');
  const L = sampleLayout(exam);
  const sel = (name, label, opts, cur) =>
   '<label>' + label + '<select class="control" name="' + name + '">' +

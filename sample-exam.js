@@ -702,29 +702,50 @@ function sampleEmptyView(e) {
  $('#preview').classList.toggle('scope-open', !has);
  if (has) return;
  $('#unitBoard').innerHTML = `
-  <div class="subject-mark">${icon('swap')} Tạo đề từ file đề mẫu &nbsp; / &nbsp; Đảo đáp án &amp; câu hỏi</div>
-  <h2>Nhập file đề mẫu để tạo đề mới</h2>
-  <p>Tải lên tệp Word (.docx, .doc), PDF, ảnh chụp hoặc TXT của đề gốc. Hệ thống giữ nguyên cấu trúc các phần và đoạn văn, sau đó đảo phương án A–D hoặc đảo câu hỏi để tạo ra mã đề mới hoàn chỉnh.</p>
-  <div class="sm-hero-grid">
-   <div class="sm-feature"><b>1. Nhập đề gốc</b><span>Hỗ trợ nhận diện đáp án tô vàng, gạch chân, tô đỏ hoặc dấu * và bảng đáp án cuối đề.</span></div>
-   <div class="sm-feature"><b>2. Đảo thông minh</b><span>Đảo đáp án A–D, tùy chọn đảo câu trong phần, tự khóa đoạn điền từ và “All of the above”.</span></div>
-   <div class="sm-feature"><b>3. Xuất 1 hoặc nhiều mã đề</b><span>Tải Word bản học sinh / giáo viên hoặc tạo hàng loạt nhiều mã đề đóng gói sẵn trong 1 file ZIP.</span></div>
+  <div class="subject-mark">${icon('swap')} Tạo đề từ file đề mẫu &nbsp; / &nbsp; Đảo đề &amp; Văn phòng · v1.2</div>
+  <h2>Nhập file đề mẫu hoặc dùng bộ công cụ văn phòng</h2>
+  <p>Tải lên 1 hoặc nhiều tệp Word (.docx, .doc), PDF, ảnh chụp (OCR) hoặc TXT. Hệ thống giữ nguyên cấu trúc đề, đảo đáp án / câu hỏi, và hỗ trợ trọn bộ định dạng văn phòng A4.</p>
+  <div class="sm-hero-grid sm-hero-4">
+   <div class="sm-feature"><b>1. Nhập / Gộp file</b><span>Đọc Word, PDF, ảnh OCR; nhận diện đáp án tô vàng, gạch chân, tô đỏ, dấu * và bảng đáp án.</span></div>
+   <div class="sm-feature"><b>2. Đảo đề thông minh</b><span>Đảo đáp án A–D, đảo câu trong phần, tự khóa bài điền từ và “All of the above / Cả A và B”.</span></div>
+   <div class="sm-feature"><b>3. Văn phòng &amp; Trang in</b><span>Số trang, đường kẻ chân trang, Logo, Quốc hiệu, khung điểm, chữ ký duyệt đề, chia 2 cột &amp; phiếu tô.</span></div>
+   <div class="sm-feature"><b>4. Xuất đa định dạng</b><span>Xuất Word học sinh / giáo viên, in PDF, gói ZIP nhiều mã đề, Excel (.csv), Azota, Quizizz &amp; sao lưu JSON.</span></div>
   </div>
   <div class="scope-footer">
    <span class="unit-count">Xử lý hoàn toàn trên trình duyệt · Tệp gốc không gửi ra ngoài</span>
-   <button class="btn primary" data-do="sampleImport">${icon('folder')}Chọn file đề mẫu</button>
+   <div class="flex" style="gap:10px;flex-wrap:wrap">
+    <button class="btn" data-do="sampleQuickDemo">${icon('sparkles')}Mở đề mẫu thử ngay</button>
+    <button class="btn primary" data-do="sampleImport">${icon('folder')}Chọn file đề mẫu</button>
+   </div>
   </div>`;
 }
 
 function sampleFields(e) {
+ const L = sampleLayout(e);
+ const allPresets = [...builtInOfficePresets, ...getOfficePresets()];
+ const presetOptions = '<option value="">— Chọn mẫu văn phòng nhanh —</option>' +
+  allPresets.map(p => '<option value="' + esc(p.id) + '"' + (L.presetId === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+ const officeBlock = `
+   <div class="field-head"><strong>Văn phòng &amp; Trang in</strong></div>
+   <select id="smPresetSelect" class="control sm-preset-sel" aria-label="Mẫu định dạng văn phòng">${presetOptions}</select>
+   <div class="sm-toggles">
+    <label class="checkline"><input id="smLayPage" type="checkbox" ${L.showPageNum ? 'checked' : ''}>Đánh số trang</label>
+    <label class="checkline"><input id="smLayFootLine" type="checkbox" ${L.footerLine ? 'checked' : ''}>Đường kẻ chân trang</label>
+    <label class="checkline"><input id="smLaySheet" type="checkbox" ${L.answerSheet ? 'checked' : ''}>Phiếu tô trắc nghiệm</label>
+   </div>
+   <div class="sm-tool-row">
+    <button class="btn sm" data-do="sampleOffice">${icon('sliders')}Trang in</button>
+    <button class="btn sm" data-do="sampleTools">${icon('pen')}Công cụ</button>
+   </div>`;
+
  if (!sampleValid(e)) {
   $('#fields').innerHTML = `
    <button class="dc-launch" data-do="sampleImport">${icon('folder')}Tải lên file đề mẫu${icon('plus')}</button>
-   <p class="muted sm-side-note">Chọn file Word, PDF, ảnh hoặc dán đề gốc để bắt đầu đảo đáp án và tạo mã đề mới.</p>`;
+   <p class="muted sm-side-note">Chọn file Word, PDF, ảnh hoặc bấm “Mở đề mẫu thử ngay” bên cạnh để xem trước toàn bộ tính năng văn phòng.</p>
+   <div class="mid-config">${officeBlock}</div>`;
   return;
  }
  const opts = e.sample.options;
- const L = sampleLayout(e);
  const mcCount = e.qs.filter(q => q.choices.length).length;
  const openCount = e.qs.length - mcCount;
  const sections = e.blocks.map((b, i) => {
@@ -732,10 +753,6 @@ function sampleFields(e) {
   const name = b.title || b.heading || (b.cloze ? 'Bài điền từ' : b.text ? 'Đọc hiểu' : 'Phần ' + (i + 1));
   return '<div class="section-entry"><button class="section-jump sm-sec-jump" data-do="jump" data-v="' + i + '" title="' + esc(name) + '"><span>' + esc(name) + '</span><small>' + esc(range) + '</small></button></div>';
  }).join('');
-
- const allPresets = [...builtInOfficePresets, ...getOfficePresets()];
- const presetOptions = '<option value="">— Chọn mẫu văn phòng nhanh —</option>' +
-  allPresets.map(p => '<option value="' + esc(p.id) + '"' + (L.presetId === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
 
  $('#fields').innerHTML = `
   <button class="dc-current" data-do="sampleImport">
@@ -755,17 +772,7 @@ function sampleFields(e) {
     <label class="checkline"><input id="smOptQs" type="checkbox" ${opts.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần</label>
     <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “All of the above / Cả A và B”</label>
    </div>
-   <div class="field-head"><strong>Văn phòng &amp; Trang in</strong></div>
-   <select id="smPresetSelect" class="control sm-preset-sel" aria-label="Mẫu định dạng văn phòng">${presetOptions}</select>
-   <div class="sm-toggles">
-    <label class="checkline"><input id="smLayPage" type="checkbox" ${L.showPageNum ? 'checked' : ''}>Đánh số trang</label>
-    <label class="checkline"><input id="smLayFootLine" type="checkbox" ${L.footerLine ? 'checked' : ''}>Đường kẻ chân trang</label>
-    <label class="checkline"><input id="smLaySheet" type="checkbox" ${L.answerSheet ? 'checked' : ''}>Phiếu tô trắc nghiệm</label>
-   </div>
-   <div class="sm-tool-row">
-    <button class="btn sm" data-do="sampleOffice">${icon('sliders')}Trang in</button>
-    <button class="btn sm" data-do="sampleTools">${icon('pen')}Công cụ</button>
-   </div>
+   ${officeBlock}
    <div class="field-head"><strong>Các phần trong đề</strong><span class="pill">${e.blocks.length} phần</span></div>
    <div class="section-list">${sections}</div>
    <button class="remix" data-do="sampleShuffleOnly">${icon('swap')}Đảo đáp án, giữ thứ tự câu</button>
@@ -1290,8 +1297,29 @@ function sampleRegenerate(onlyAnswers = false) {
 function sampleHandle(action, i) {
  switch (action) {
   case 'sampleImport': openSampleImport(false); return true;
+  case 'sampleQuickDemo': {
+   const parsed = sampleParse(sampleDemoText(), '');
+   const m = parsed.meta;
+   const srcCfg = {
+    school: m.school || exam.school,
+    title: m.title || 'ĐỀ KIỂM TRA GIỮA KỲ II',
+    year: m.year || '2026-2027',
+    subject: m.subject || 'TIẾNG ANH 10',
+    g: m.g || 10,
+    mins: m.mins || 45,
+    code: '102',
+    fileName: 'De-mau-Tieng-Anh-10.docx',
+    options: exam.sample?.options || { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
+    layout: sampleLayout(exam),
+    sections: parsed.sections
+   };
+   exam = sampleBuildExam(srcCfg, exam, null, '102');
+   answerTab = false; zoom = 100; render(true);
+   notify('Đã mở đề mẫu thử (15 câu) · Bạn có thể thử ngay các công cụ văn phòng bên trái!');
+   return true;
+  }
   case 'sampleOffice': sampleOfficeDialog(0); return true;
-  case 'sampleTools': sampleToolsDialog(0); return true;
+  case 'sampleTools': sampleToolsDialog(sampleValid(exam) ? 0 : 3); return true;
   case 'sampleBatch': sampleBatchDialog(); return true;
   case 'sampleCsv': exportSampleCsv(exam); return true;
   case 'sampleAzota': exportAzotaText(exam); return true;

@@ -1,5 +1,6 @@
 /* Styles for Sample Exam importer & shuffler */
 .sm-hero-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 22px}
+.sm-hero-grid.sm-hero-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sm-feature{background:#f8f6ff;border:1px solid #e2dafc;border-radius:12px;padding:14px 15px}
 .sm-feature b{display:block;font-size:.93rem;color:#5131b4;margin-bottom:5px}
 .sm-feature span{display:block;font-size:.86rem;line-height:1.48;color:var(--muted)}
