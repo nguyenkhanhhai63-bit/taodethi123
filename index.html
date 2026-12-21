@@ -29,9 +29,11 @@
 <script defer src="outline-parse.js"></script>
 <script defer src="outline-exam.js"></script>
 <script defer src="outline-ui.js"></script>
+<script defer src="sample-exam.js"></script>
 <script defer src="app.js"></script>
 <link rel="stylesheet" href="midterm.css">
 <link rel="stylesheet" href="outline.css">
+<link rel="stylesheet" href="sample.css">
 </head>
 <body>
 <header class="site-head">
@@ -74,6 +76,10 @@
        <div class="dl-group staff">Bản giáo viên có đáp án</div>
        <button data-do="midDownload" data-v="1"><i data-i="file"></i>Tải Word giáo viên</button>
        <button data-do="midPrint" data-v="1"><i data-i="printer"></i>In / PDF giáo viên</button>
+       <div id="sampleBatchDl" hidden>
+        <div class="dl-group">Xuất hàng loạt</div>
+        <button data-do="sampleBatch"><i data-i="download"></i>Tạo nhiều mã đề (.zip)</button>
+       </div>
       </div>
       <button data-do="docx"><i data-i="file"></i>Tải Word (.docx)</button>
       <button data-do="print"><i data-i="printer"></i>In / Lưu PDF</button>
@@ -92,6 +98,7 @@
        <option value="scoped">Giữa kỳ II · Chọn Unit</option>
        <option value="outline">Giữa kỳ II · Theo đề cương</option>
        <option value="mid">Giữa kỳ II · Đề soạn sẵn</option>
+       <option value="sample">Từ file đề mẫu · Đảo đề</option>
       </select>
      </div>
     </div>

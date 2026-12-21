@@ -181,7 +181,7 @@ function midSection(grade,part,alt,shuffled=false,old=false){
 }
 function loadMid(base,blocks){
  base.blocks=blocks;
- base.qs=blocks.slice(0,6).flatMap(b=>b.items);
+ base.qs=(base.sample?blocks:blocks.slice(0,6)).flatMap(b=>b.items);
  return base;
 }
 function newMid(grade=11,alt=0,old=false){

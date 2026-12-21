@@ -83,6 +83,7 @@ function partPicker(p){
  modal(partNames(g,oldView(g))[p]+' · Lớp '+g,'<div class="part-picker">'+paperPool(g,oldView(g))[p].map((_,k)=>partCard(g,p,k,exam)).join('')+'</div>',null,null,'',true)
 }
 function usePart(value){
+ if(exam.sample)return notify("Đang dùng chế độ file đề mẫu. Chọn mẫu Giữa kỳ II để ghép phần từ ngân hàng.");
  if(exam.byUnit)return notify("Chỉ thay phần trong các Unit đang chọn.");
  const [g,p,k]=value.split('-').map(Number);
  if(!midGrades.includes(g)||!paperPool(g,oldView(g))?.[p]?.[k])return;

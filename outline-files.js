@@ -34,7 +34,13 @@ const outlineFiles=(()=>{
          let line='';
          for(const r of tags(p,'r')){
            let txt=Array.from(r.children,x=>x.localName==='t'?x.textContent:x.localName==='br'?'\n':x.localName==='tab'?' ':'').join('');
-           const mark=['highlight','u'].some(tag=>tags(r,tag).some(x=>!['none','0','false'].includes(x.getAttribute('w:val'))));
+           const isRed=tags(r,'color').some(x=>{
+             const c=(x.getAttribute('w:val')||'').trim();
+             if(!/^[0-9a-f]{6}$/i.test(c))return false;
+             const rr=parseInt(c.slice(0,2),16),gg=parseInt(c.slice(2,4),16),bb=parseInt(c.slice(4,6),16);
+             return rr>=140&&gg<=85&&bb<=85;
+           });
+           const mark=isRed||['highlight','u'].some(tag=>tags(r,tag).some(x=>!['none','0','false'].includes(x.getAttribute('w:val'))));
            if(mark&&/^\s*[A-D](?:[.)：:]|\s*$)/.test(txt)&&!/\*\s*$/.test(line))txt=txt.replace(/[A-D]/,'*$&');
            line+=txt;
          }

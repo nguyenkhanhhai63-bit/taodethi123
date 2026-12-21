@@ -14,7 +14,7 @@ function storedZip(files){
  }
  let blocks=[],central=[],offset=0;
  for(const [path,xml] of Object.entries(files)){
-   const name=encode(path),data=encode(xml);
+   const name=encode(path),data=xml instanceof Uint8Array?xml:encode(xml);
    const fields=join(short(20),short(2048),short(0),short(0),short(33),long(crc32(data)),long(data.length),long(data.length),short(name.length),short(0));
    const block=join(long(0x04034b50),fields,name,data);
    blocks.push(block);
@@ -90,6 +90,6 @@ function wordPackage(body,foot,xml,ns,rel,pack,urls=[]){
 }
 function downloadDoc(e,key){
  const blob=new Blob([makeDocument(e,key)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
- let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=e.mid?('E'+e.g+'-Giua-Ky-II-'+e.code+(key?'-Giao-vien':'-Hoc-sinh')+'.docx'):'De-tieng-Anh-'+e.g+'-'+e.code+(key?'-kem-dap-an':'')+'.docx';
+ let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=e.sample?('De-mau-'+e.code+(key?'-Giao-vien':'-Hoc-sinh')+'.docx'):e.mid?('E'+e.g+'-Giua-Ky-II-'+e.code+(key?'-Giao-vien':'-Hoc-sinh')+'.docx'):'De-tieng-Anh-'+e.g+'-'+e.code+(key?'-kem-dap-an':'')+'.docx';
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)
 }

@@ -1,0 +1,29 @@
+/* Styles for Sample Exam importer & shuffler */
+.sm-hero-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 22px}
+.sm-feature{background:#f8f6ff;border:1px solid #e2dafc;border-radius:12px;padding:14px 15px}
+.sm-feature b{display:block;font-size:.93rem;color:#5131b4;margin-bottom:5px}
+.sm-feature span{display:block;font-size:.86rem;line-height:1.48;color:var(--muted)}
+.sm-side-note{margin:12px 0 0;font-size:.88rem;line-height:1.5}
+.sm-toggles{display:grid;gap:8px;margin:8px 0 4px}
+.sm-toggles .checkline{margin:0;padding:0;border:0;font-size:.89rem}
+.sm-batch-btn{margin-top:10px}
+.sm-opt-box{background:#f8f7fe;border:1px solid #e3dcf9;border-radius:11px;padding:13px 15px;margin-top:14px;display:grid;gap:8px}
+.sm-opt-box>b{font-size:.92rem;color:#4f32ad;margin-bottom:2px}
+.sm-opt-box .checkline{margin:0;font-weight:500;font-size:.91rem}
+.sm-meta-grid{grid-template-columns:1.5fr 1.2fr .75fr .75fr;margin:8px 0 12px}
+.sm-sec-box{border:1px solid #e2e5f0;border-radius:13px;padding:14px;margin:12px 0;background:#fcfcff}
+.sm-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.sm-sec-head b{font-size:.97rem;color:#3d2880}
+.sm-sec-dir{margin:0 0 8px}
+.sm-passage-preview{background:#f3f5fb;border-radius:9px;padding:10px 13px;font-size:.9rem;line-height:1.5;color:#2c3145;margin-bottom:10px;max-height:150px;overflow:auto;white-space:pre-wrap}
+.sm-lock{display:inline-flex;align-items:center;gap:6px;font-size:.84rem;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+.sm-lock input{width:15px;height:15px;accent-color:var(--primary);margin:0}
+.sm-open-ans{background:#f7f8fc;border:1px dashed #d5d9e8;border-radius:8px;padding:9px 11px;font-size:.9rem;display:grid;gap:4px}
+.sm-open-ans small{color:#157459;font-size:.86rem}
+.sm-tag-ref{background:#eef2ff;color:#4338ca;font:600 .75rem/1.5 Inter,sans-serif;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.sm-sec-jump{height:auto!important;min-height:30px;padding:4px 6px!important}
+.sm-sec-jump span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:780px){
+ .sm-hero-grid{grid-template-columns:1fr}
+ .sm-meta-grid{grid-template-columns:1fr 1fr}
+}

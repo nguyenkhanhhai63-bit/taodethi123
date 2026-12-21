@@ -1,0 +1,1231 @@
+/* Sample exam import, review, shuffling (answers & questions), preview, and batch Word export. */
+const sampleDraftKey = 'sampleDraft';
+
+const sampleFixedChoiceRe = /^(?:all\s+(?:of\s+the\s+above|are\s+correct|three)|none\s+of\s+the\s+above|both\s+[a-d]\s+and\s+[a-d]|either\s+[a-d]\s+or\s+[a-d]|[a-d]\s+and\s+[a-d](?:\s+are\s+correct)?|tất\s+cả(?:\s+các\s+(?:đáp\s+án|phương\s+án|câu|ý)(?:\s+trên)?)?\s+đều\s+(?:đúng|sai)|cả\s+[a-d]\s+và\s+[a-d](?:\s+đều\s+đúng)?|không\s+có\s+(?:đáp\s+án|phương\s+án)\s+nào\s+đúng)\.?$/i;
+
+const sampleHeadingRe = /^(?:(?:PHẦN|PART|SECTION)\s+[A-Z0-9IVX]+|[A-D]\.\s*(?:PHẦN|PART|MULTIPLE|WRITING|READING|LANGUAGE|LISTENING)|[IVX]{1,4}\.\s+[A-ZÀ-Ỹ])/i;
+const sampleDirectiveRe = /^(?:Read\s+the\s+following|Choose\s+(?:the\s+|A,\s*B)|Mark\s+the\s+letter|Complete\s+(?:the|each)|Rewrite\s+the|Put\s+the|Arrange\s+the|Write\s+a\s+|Give\s+the\s+correct|Supply\s+the\s+correct|Fill\s+in\s+|Chọn\s+(?:đáp\s+án|phương\s+án|từ)|Đọc\s+đoạn\s+văn|Viết\s+lại|Hoàn\s+thành|Sắp\s+xếp|Tìm\s+từ|Passage\s+\d|Task\s+\d)/i;
+const sampleHeaderNoiseRe = /^(?:SỞ\s+GIÁO\s+DỤC|PHÒNG\s+GIÁO\s+DỤC|TRƯỜNG\s+|ĐỀ\s+(?:KIỂM\s+TRA|THI|KHẢO\s+SÁT)|NĂM\s+HỌC|MÔN\s*[:.]|MÃ\s+ĐỀ|THỜI\s+GIAN|Đề\s+(?:kiểm\s+tra|thi)\s+có\s+\d|Họ\s+và\s+tên|Lớp\s*[:.]|SBD|Số\s+báo\s+danh|HƯỚNG\s+DẪN|---+$|==+$)/i;
+
+function sampleScope(e) {
+ const name = e.sample?.fileName ? e.sample.fileName.replace(/\.[^.]+$/, '') : 'Đề mẫu';
+ const applied = e.sample?.applied || e.sample?.options;
+ const flags = [];
+ if (applied?.shuffleAnswers) flags.push('Đảo đáp án');
+ if (applied?.shuffleQuestions) flags.push('Đảo câu');
+ return 'Từ đề mẫu · ' + name + (flags.length ? ' · ' + flags.join(', ') : '');
+}
+
+function sampleAutoName(e) {
+ const base = e.sample?.fileName ? e.sample.fileName.replace(/\.[^.]+$/, '') : 'Đề mẫu';
+ return (e.title || 'ĐỀ KIỂM TRA') + ' · ' + base + ' · Mã ' + e.code;
+}
+
+function blankSample(g = 10) {
+ const grade = midGrades.includes(g) ? g : 10;
+ const school = profile.school || (grade < 10 ? 'TRƯỜNG THCS ...................................' : 'TRƯỜNG THPT ...................................');
+ return {
+  mid: true,
+  sample: {
+   fileName: '',
+   options: { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
+   sections: []
+  },
+  g: grade,
+  subject: 'TIẾNG ANH ' + grade,
+  units: [],
+  blocks: [],
+  qs: [],
+  mins: 45,
+  year: '2026-2027',
+  code: '101',
+  name: '',
+  savedId: '',
+  school,
+  title: 'ĐỀ KIỂM TRA',
+  edited: false,
+  levels: false,
+  cycle: 0
+ };
+}
+
+function sampleValid(e) {
+ return !!(e?.sample && Array.isArray(e.blocks) && e.blocks.length > 0 && Array.isArray(e.qs) && e.qs.length > 0);
+}
+
+function readSampleDraft() {
+ const e = get(sampleDraftKey, null);
+ if (sampleValid(e)) return loadSample(e, e.blocks);
+ return blankSample(exam?.g || 10);
+}
+
+function loadSample(base, blocks) {
+ base.blocks = blocks;
+ base.qs = blocks.flatMap(b => b.items || []);
+ return base;
+}
+
+function sampleMeta(text) {
+ const head = text.split('\n').slice(0, 18).join('\n');
+ const school = head.match(/^(TRƯỜNG\s+[^\n]{3,80})$/im)?.[1]?.trim() || '';
+ const title = head.match(/^(ĐỀ\s+(?:KIỂM\s+TRA|THI|KHẢO\s+SÁT)[^\n]{0,70})$/im)?.[1]?.trim() || '';
+ const year = head.match(/NĂM\s+HỌC\s*[:.]?\s*([0-9]{4}\s*[-–]\s*[0-9]{4})/i)?.[1]?.replace(/\s+/g, '') || '';
+ const gMatch = head.match(/(?:MÔN\s*[:.]?\s*)?(?:TIẾNG\s+ANH|ENGLISH|LỚP|GRADE)\s*(1[012]|[6-9])\b/i);
+ const g = gMatch ? +gMatch[1] : 0;
+ const minsMatch = head.match(/(?:Thời\s+gian(?:\s+làm\s+bài)?\s*[:.]?\s*)(\d{1,3})\s*(?:phút|minutes?)/i);
+ const mins = minsMatch ? Math.max(5, Math.min(240, +minsMatch[1])) : 0;
+ const codeMatch = head.match(/MÃ\s+ĐỀ(?:\s+THI)?\s*[:.]?\s*([A-Za-z0-9-]{1,6})/i);
+ const code = codeMatch ? codeMatch[1].trim() : '';
+ const subjectMatch = head.match(/MÔN\s*[:.]\s*([^\n|·]{2,40}?)(?:\s{2,}|MÃ\s+ĐỀ|$)/i);
+ const subject = subjectMatch ? subjectMatch[1].trim() : (g ? 'TIẾNG ANH ' + g : '');
+ return { school, title, year, g, mins, code, subject };
+}
+
+function sampleParse(text, manualKeys = '') {
+ if (text.length > 550000) throw Error('Nội dung tệp quá dài. Hãy chia nhỏ tệp đề mẫu.');
+ let s = text.replace(/\r\n?/g, '\n')
+  .replace(/\u00ad/g, '')
+  .replace(/[\t\u00a0 ]+/g, ' ')
+  .replace(/[‐‑–]/g, '-')
+  .replace(/^\s*(?:Trang|Page)\s+\d+\s*(?:\/\s*\d+)?.*$/gmi, '')
+  .replace(/^\s*[-—–]{2,}\s*(?:THE\s+END|HẾT)\s*[-—–]{2,}\s*$/gmi, '')
+  .replace(/(\S) +(?=(?:Question|Câu)\s*\d+\s*[:.)])/gi, '$1\n')
+  .trim();
+
+ const meta = sampleMeta(s);
+
+ // Split out trailing answer key section if present
+ const km = s.match(/^(?:(?:bảng\s+)?đáp\s*án(?:\s+và\s+(?:hướng\s+dẫn|gợi\s+ý)\s+chấm)?|answer\s*keys?|keys?)[ \t]*[:.-]?[ \t]*(?=\n|\d|$|[A-D]\s+[A-D]\b)/im);
+ const keyPart = km ? s.slice(km.index + km[0].length) : '';
+ const keys = { ...dcKeyMap(keyPart), ...dcKeyMap(manualKeys) };
+
+ // Also extract open-question answers from key section if formatted like "25. Answer sentence"
+ const openKeys = {};
+ if (keyPart) {
+  for (const line of keyPart.split('\n')) {
+   const m = line.trim().match(/^(?:(?:Question|Câu)\s*)?(\d{1,3})\s*[.):-]\s*(.+)$/i);
+   if (m && !/^[A-D](?:[\s.,;]|$)/i.test(m[2]) && m[2].length > 3) {
+    openKeys[+m[1]] = m[2].trim();
+   }
+  }
+ }
+ if (km) s = s.slice(0, km.index).trim();
+
+ const sections = [];
+ let sec = null;
+ let current = null;
+ let seenQuestion = false;
+ let pendingLines = [];
+
+ function ensureSection() {
+  if (!sec) {
+   sec = { id: uid(), heading: '', dir: '', title: '', passage: '', cloze: false, lockOrder: false, items: [] };
+   sections.push(sec);
+  }
+  return sec;
+ }
+
+ function flushPendingIntoPassage() {
+  if (!pendingLines.length) return;
+  const cleaned = pendingLines.filter(l => !sampleHeaderNoiseRe.test(l));
+  pendingLines = [];
+  if (!cleaned.length) return;
+  const target = ensureSection();
+  // If first line looks like a short title (no ending period, < 85 chars) and there are more lines
+  if (!target.passage && !target.title && cleaned.length >= 2 && cleaned[0].length < 85 && !/[.?!:]$/.test(cleaned[0]) && !/^\(\d+\)/.test(cleaned[0])) {
+   target.title = cleaned.shift();
+  }
+  const body = cleaned.join('\n').trim();
+  if (body) {
+   target.passage = target.passage ? target.passage + '\n' + body : body;
+  }
+ }
+
+ function flushQuestion() {
+  if (!current) return;
+  const { no, level } = current;
+  let chunk = current.body.join('\n').trim();
+  current = null;
+
+  // Detect inline answer key annotations
+  const answer = chunk.match(/(?:^|\n|\s)(?:đáp\s*án|dap\s*an|answer|key|correct\s+answer|ans\.?)(?:\s*[:=-]\s*|\s+(?=[ABCD]\s*$))([A-D])\b/i);
+  if (answer) chunk = chunk.substring(0, answer.index).trim();
+  const lineKey = chunk.match(/\s*\[([A-D])\]\s*$/i);
+  if (lineKey) chunk = chunk.substring(0, lineKey.index).trim();
+
+  // Detect A, B, C, D choices
+  const marks = [];
+  for (const m of chunk.matchAll(/(?:^|\s)(\*|✓|✔)?\s*[\[(]?([ABCD])(?:\s*[.．):\]：]|(?=\s*[-–]\s))\s*(\*|✓|✔)?/g)) {
+   if (m[2] === ABCD[marks.length]) marks.push(m);
+  }
+
+  const target = ensureSection();
+
+  if (marks.length === 4) {
+   const stem = chunk.slice(0, marks[0].index).trim();
+   let key = -1;
+   const choices = Array.from({ length: 4 }, (_, i) => {
+    const m = marks[i];
+    let val = chunk.slice(m.index + m[0].length, marks[i + 1]?.index ?? chunk.length).trim();
+    if (m[1] || m[3] || /[✓✔*]\s*$/.test(val)) key = i;
+    return val.replace(/[✓✔*]\s*$/, '').replace(/\s+/g, ' ').trim();
+   });
+   const inline = (answer || lineKey)?.[1]?.toUpperCase();
+   key = keys[no] ?? (inline ? ABCD.indexOf(inline) : key);
+   const ordering = /(?:^|\n)a\.\s+.+\n+b\.\s+/i.test(stem);
+   target.items.push({
+    origN: no,
+    q: ordering ? stem : stem.replace(/\s+/g, ' '),
+    choices,
+    key: Number.isInteger(key) && key >= 0 && key < 4 ? key : -1,
+    answer: key >= 0 && key < 4 ? choices[key] : '',
+    open: false,
+    ordering,
+    lockChoices: false,
+    level: level || '',
+    prefix: ''
+   });
+  } else {
+   // Open / writing / rewrite question
+   const arrow = chunk.match(/\n?\s*(?:→|->|=>)\s*([^\n_.]*)[._\s]*$/);
+   let stem = chunk;
+   let prefix = '';
+   if (arrow) {
+    stem = chunk.slice(0, arrow.index).trim();
+    prefix = arrow[1].trim();
+   }
+   const suggested = openKeys[no] || '';
+   if (stem || prefix) {
+    target.items.push({
+     origN: no,
+     q: stem,
+     choices: [],
+     key: -1,
+     answer: suggested,
+     open: true,
+     ordering: false,
+     lockChoices: true,
+     level: level || '',
+     prefix
+    });
+   }
+  }
+ }
+
+ const rawLines = s.split('\n');
+ for (const raw of rawLines) {
+  let line = raw.trim();
+  if (!line) continue;
+
+  // Strip optional level tag (NB)/(TH)/(VD) while remembering it
+  let level = '';
+  const lvl = line.match(/^\((NB|TH|VD|VDC)\)\s*/i);
+  if (lvl) {
+   level = lvl[1].toUpperCase();
+   line = line.slice(lvl[0].length).trim();
+  }
+
+  // Skip leading exam header metadata before the first section or question
+  if (!seenQuestion && !sec && sampleHeaderNoiseRe.test(line)) continue;
+
+  // Detect major section heading (keep long "Part 1. Read the following..." lines as directives)
+  const isPartDir = /^(?:Part|Task|Section)\s+[A-Z0-9IVX]+[.:]\s+(?:Read|Choose|Mark|Complete|Rewrite|Write|Put|Arrange|Fill|Give|Supply|Chọn|Đọc|Viết|Hoàn|Sắp)/i.test(line);
+  if (sampleHeadingRe.test(line) && !isPartDir && !/^(?:Question|Câu)\s*\d/i.test(line) && line.length < 110) {
+   flushQuestion();
+   flushPendingIntoPassage();
+   if (!sec || sec.items.length || sec.passage || sec.dir) {
+    sec = { id: uid(), heading: line, dir: '', title: '', passage: '', cloze: false, lockOrder: false, items: [] };
+    sections.push(sec);
+   } else {
+    sec.heading = sec.heading ? sec.heading + ' · ' + line : line;
+   }
+   continue;
+  }
+
+  // Detect instruction/directive line (starts a new sub-section if current already has items)
+  if ((isPartDir || sampleDirectiveRe.test(line)) && !/^(?:Question|Câu)\s*\d/i.test(line) && !/^[A-D][.):]\s/.test(line)) {
+   flushQuestion();
+   flushPendingIntoPassage();
+   if (!sec || sec.items.length || sec.passage) {
+    sec = { id: uid(), heading: '', dir: line, title: '', passage: '', cloze: false, lockOrder: false, items: [] };
+    sections.push(sec);
+   } else {
+    sec.dir = sec.dir ? sec.dir + ' ' + line : line;
+   }
+   continue;
+  }
+
+  // Detect numbered question start
+  const qm = line.match(/^(?:(?:Question|Câu|Cau|Q)\s*\.?\s*(\d{1,3})\b\s*[.):–-]?|(\d{1,3})\s*[.)：:-])\s*(.*)$/i);
+  // Avoid matching a year or passage sentence that just happens to start with a number like "2024."
+  const qNum = qm ? +(qm[1] || qm[2]) : 0;
+  const isQuestionLine = qm && qNum >= 1 && qNum <= 250 && (qm[1] || qNum <= 120);
+
+  if (isQuestionLine) {
+   flushQuestion();
+   flushPendingIntoPassage();
+   seenQuestion = true;
+   current = { no: qNum, level, body: qm[3] ? [qm[3]] : [] };
+   continue;
+  }
+
+  if (current) {
+   // If we already collected 4 choices (A-D) and encounter a long prose line that isn't a choice, it's probably a new passage
+   const soFar = current.body.join('\n');
+   const hasD = /(?:^|\s)(?:\*|✓|✔)?\s*[\[(]?D(?:\s*[.．):\]：])/.test(soFar);
+   if (hasD && /[.?!]\s*$/.test(soFar) && line.length > 70 && !/^(?:đáp\s*án|answer|key)/i.test(line)) {
+    flushQuestion();
+    sec = { id: uid(), heading: '', dir: '', title: '', passage: '', cloze: false, lockOrder: false, items: [] };
+    sections.push(sec);
+    pendingLines.push(line);
+    continue;
+   }
+   current.body.push(line);
+  } else {
+   pendingLines.push(line);
+  }
+ }
+
+ flushQuestion();
+ flushPendingIntoPassage();
+
+ // Clean empty sections and detect cloze passages (passages with numbered blanks like (1) _____)
+ const cleanSections = sections.filter(x => x.items.length > 0 || x.passage || x.dir);
+ cleanSections.forEach((x, idx) => {
+  const blanks = Array.from(x.passage.matchAll(/\((\d+)\)\s*(?:_+|\.{3,}|…+)/g), m => +m[1]);
+  if (blanks.length >= 2) {
+   x.cloze = true;
+   x.lockOrder = true;
+  }
+  if (!x.heading && !x.dir) {
+   x.dir = x.cloze
+    ? 'Read the following passage and choose the best option for each numbered blank.'
+    : x.passage
+     ? 'Read the following passage and choose the best answer to each question.'
+     : x.items.every(q => q.open)
+      ? 'Complete the following writing tasks.'
+      : idx === 0
+       ? 'Choose the best answer A, B, C or D for each question.'
+       : '';
+  }
+ });
+
+ // Normalize sequential numbering if any question lacked clear numbering
+ let seq = 0;
+ cleanSections.forEach(x => x.items.forEach(q => {
+  seq++;
+  if (!q.origN) q.origN = seq;
+ }));
+
+ return { meta, sections: cleanSections };
+}
+
+function sampleDemoText() {
+ return `TRƯỜNG THPT NGUYỄN DU
+ĐỀ KIỂM TRA GIỮA KỲ II
+NĂM HỌC 2026-2027
+MÔN: TIẾNG ANH 10    MÃ ĐỀ: 101
+Thời gian: 45 phút
+
+I. KNOWLEDGE OF LANGUAGE
+Choose the best answer A, B, C or D to complete each sentence.
+Question 1: While we _______ donations last Saturday, a family brought us fifty books.
+A. sort   *B. were sorting   C. are sorting   D. have sorted
+Question 2: Our team _______ six reading lamps since March.
+A. tested   B. tests   *C. has tested   D. is testing
+Question 3: The inventor decided _______ a lighter battery for the portable lamp.
+*A. to design   B. designing   C. design   D. designed
+Question 4: Look at those dark clouds! It _______ rain soon.
+A. will   B. was going to   *C. is going to   D. has to
+Question 5: The classroom bins _______ every afternoon by the students on duty.
+A. empty   B. emptied   C. are emptying   *D. are emptied
+Question 6: Which of the following activities helps protect the environment?
+A. Recycling paper   B. Saving electricity   C. Planting trees   *D. All of the above
+
+II. READING
+Part 1. Read the passage and choose the best option for each numbered blank.
+Light for Every Desk
+Our school club has built a small lamp that works during power cuts. Last month, we (7) _______ five prototypes in the science room. Each lamp uses a solar panel (8) _______ sits on a windowsill during the day. Students enjoy (9) _______ the devices at home and writing feedback for our team. We hope this useful (10) _______ will help younger pupils study safely in the evening.
+Question 7: A. test   *B. tested   C. testing   D. have test
+Question 8: *A. that   B. who   C. where   D. whose
+Question 9: A. to use   B. use   *C. using   D. used
+Question 10: A. invent   B. inventive   C. invented   *D. invention
+
+Part 2. Read the following passage and choose the best answer to each question.
+Books on Wheels
+Every Saturday morning, a group of high school students fills a small wooden cart with storybooks and pushes it along quiet village lanes. Many younger children live far from the district library, so the mobile cart brings reading closer to their homes.
+Each child can borrow two books for a week and exchange them on the next visit. Parents say their children now spend less time on phones and look forward to Saturday mornings. Next term, the volunteers plan to add a box of English picture books.
+Question 11: When do the students push the book cart through the village?
+*A. On Saturday mornings   B. Every afternoon   C. On Sunday evenings   D. Once a month
+Question 12: How many books can each child borrow at one time?
+A. One   *B. Two   C. Three   D. Five
+Question 13: What do the volunteers plan to add next term?
+A. New bicycles   B. Comic magazines   *C. English picture books   D. A computer corner
+
+III. WRITING
+Rewrite the following sentences so that they mean the same as the original ones.
+Question 14: They started working as volunteers three years ago.
+→ They have _________________________________________________.
+Question 15: People planted hundreds of trees along the river last spring.
+→ Hundreds of trees __________________________________________.
+
+ĐÁP ÁN
+14. They have worked as volunteers for three years.
+15. Hundreds of trees were planted along the river last spring.`;
+}
+
+function sampleShuffleChoices(choices, key, keepFixed, targetSlot, rng) {
+ const n = choices.length;
+ if (n < 2) return { choices: choices.slice(), key };
+ const locked = keepFixed ? choices.map(c => sampleFixedChoiceRe.test(c.trim())) : choices.map(() => false);
+ const freeIdx = [];
+ for (let i = 0; i < n; i++) if (!locked[i]) freeIdx.push(i);
+ if (freeIdx.length < 2) return { choices: choices.slice(), key };
+
+ const result = choices.slice();
+ const correctText = key >= 0 && key < n ? choices[key] : null;
+ const correctLocked = key >= 0 && locked[key];
+
+ let pool = freeIdx.map(i => choices[i]);
+ // Shuffle pool using rng
+ function mixArr(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+   const j = Math.floor(rng() * (i + 1));
+   [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+ }
+
+ // Try to place correct answer at balanced targetSlot if possible and not locked
+ if (correctText !== null && !correctLocked && freeIdx.includes(targetSlot)) {
+  const others = mixArr(pool.filter(c => c !== correctText));
+  const placed = [];
+  let oi = 0;
+  for (const idx of freeIdx) {
+   placed.push(idx === targetSlot ? correctText : others[oi++]);
+  }
+  pool = placed;
+ } else {
+  let attempt = mixArr(pool);
+  // Avoid identical permutation if possible
+  if (attempt.every((v, i) => v === pool[i]) && pool.length >= 2) {
+   attempt.push(attempt.shift());
+  }
+  pool = attempt;
+ }
+
+ freeIdx.forEach((idx, k) => { result[idx] = pool[k]; });
+ const newKey = correctText !== null ? result.indexOf(correctText) : -1;
+ return { choices: result, key: newKey };
+}
+
+function sampleMakeRng(seed) {
+ let s = seed >>> 0;
+ return () => {
+  s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+  return s / 4294967296;
+ };
+}
+
+function sampleBuildExam(sourceCfg, prev = null, seed = null, codeOverride = null) {
+ const cfg = clone(sourceCfg);
+ const opts = cfg.options || { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true };
+ const usedSeed = seed ?? ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+ const rng = sampleMakeRng(usedSeed);
+
+ // Count total MC questions to prepare balanced answer slots A/B/C/D
+ const totalMc = cfg.sections.reduce((acc, s) => acc + s.items.filter(q => !q.open && q.choices.length === 4).length, 0);
+ const slots = Array.from({ length: totalMc }, (_, i) => i % 4);
+ for (let i = slots.length - 1; i > 0; i--) {
+  const j = Math.floor(rng() * (i + 1));
+  [slots[i], slots[j]] = [slots[j], slots[i]];
+ }
+ let mcCursor = 0;
+ let qNumber = 0;
+
+ const blocks = cfg.sections.map((sec, sIdx) => {
+  let orderedItems = sec.items.map(q => clone(q));
+
+  // Optionally shuffle question order within this section (skip cloze & locked sections)
+  if (opts.shuffleQuestions && !sec.cloze && !sec.lockOrder && orderedItems.length > 1) {
+   const mcItems = orderedItems.filter(q => !q.open);
+   const openItems = orderedItems.filter(q => q.open);
+   for (let i = mcItems.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [mcItems[i], mcItems[j]] = [mcItems[j], mcItems[i]];
+   }
+   orderedItems = [...mcItems, ...openItems];
+  }
+
+  const origToNew = new Map();
+  const builtItems = orderedItems.map(item => {
+   const n = ++qNumber;
+   origToNew.set(item.origN, n);
+   const origLetter = item.key >= 0 && item.key < 4 ? ABCD[item.key] : '';
+   let choices = item.choices.slice();
+   let key = item.key;
+   if (!item.open && choices.length === 4) {
+    const slot = slots[mcCursor++] ?? (n % 4);
+    if (opts.shuffleAnswers && !item.lockChoices) {
+     const res = sampleShuffleChoices(choices, key, opts.keepFixedChoices, slot, rng);
+     choices = res.choices;
+     key = res.key;
+    }
+   }
+   return {
+    n,
+    origN: item.origN,
+    origLetter,
+    q: item.q,
+    choices: item.open ? [] : choices,
+    answer: item.open ? (item.answer || '') : (key >= 0 && key < choices.length ? choices[key] : ''),
+    level: item.level || '',
+    prefix: item.prefix || '',
+    ordering: !!item.ordering,
+    standalone: !!item.q,
+    sample: true,
+    open: !!item.open
+   };
+  });
+
+  // Update numbered blanks in cloze passage to match new sequential question numbers
+  let text = sec.passage || '';
+  if (sec.cloze && text) {
+   let blankIdx = 0;
+   text = text.replace(/\((\d+)\)\s*(?:_+|\.{3,}|…+)/g, (_, num) => {
+    const mapped = origToNew.get(+num) || builtItems[blankIdx]?.n || +num;
+    blankIdx++;
+    return '(' + mapped + ') _______';
+   });
+  }
+
+  return {
+   id: sec.id || uid(),
+   heading: sec.heading || '',
+   dir: sec.dir || '',
+   title: sec.title || '',
+   text,
+   cloze: !!sec.cloze,
+   lockOrder: !!sec.lockOrder,
+   items: builtItems,
+   us: []
+  };
+ });
+
+ const base = blankSample(cfg.g || prev?.g || 10);
+ base.sample = {
+  fileName: cfg.fileName || '',
+  options: clone(opts),
+  applied: clone(opts),
+  sections: clone(cfg.sections)
+ };
+ base.school = cfg.school ?? prev?.school ?? base.school;
+ base.title = cfg.title || prev?.title || 'ĐỀ KIỂM TRA';
+ base.year = cfg.year || prev?.year || base.year;
+ base.mins = cfg.mins || prev?.mins || 45;
+ base.g = cfg.g || prev?.g || 10;
+ base.subject = cfg.subject || ('TIẾNG ANH ' + base.g);
+ base.levels = prev?.levels ?? blocks.some(b => b.items.some(q => q.level));
+ base.cycle = (prev?.cycle || 0) + 1;
+ if (codeOverride !== null) {
+  base.code = String(codeOverride);
+ } else if (prev?.sample && prev.qs?.length) {
+  base.code = sampleNextCode(prev.code);
+ } else {
+  base.code = cfg.code || '101';
+ }
+ return loadSample(base, blocks);
+}
+
+function sampleNextCode(code, step = 1) {
+ const raw = String(code || '101').trim();
+ const m = raw.match(/^(.*?)(\d+)$/);
+ if (!m) return String(100 + step);
+ const num = parseInt(m[2], 10) + step;
+ return m[1] + String(num).padStart(m[2].length, '0');
+}
+
+function samplePages(e, key) {
+ const pages = [[]];
+ let pg = pages[0], left = 43;
+ const add = (kind, text = '', props = {}) => pg.push({ kind, text, ...props });
+ const next = () => { pg = []; pages.push(pg); left = 50; };
+ const widths = [25,33,41,50,50,83,78,18,33,33,50,56,25,33,25,28,50,50,50,50,50,50,50,50,50,50,28,28,56,56,56,44,92,72,67,67,72,61,56,72,72,33,39,72,61,89,72,72,56,72,67,56,61,72,72,94,72,72,61,33,28,33,47,50,33,44,50,44,50,44,33,50,50,28,28,50,28,78,50,50,50,50,33,39,28,50,50,72,50,50,44,48,20,48,54];
+ function wrap(txt, width = 3940) {
+  let lines = 0;
+  for (const line of String(txt || '').split('\n')) {
+   let used = 0; lines++;
+   for (const word of line.split(/\s+/)) {
+    const size = Array.from(word).reduce((n, x) => n + (widths[x.charCodeAt(0) - 32] || 51), 0);
+    if (used && used + size > width) { lines++; used = 0; }
+    used += size + 25;
+    if (used > width + 25) { lines += Math.floor((used - 26) / width); used %= width; }
+   }
+  }
+  return lines;
+ }
+ const reserve = n => { if (left < n && pg.length) next(); left -= n; };
+ function cost(q) {
+  if (!q.choices.length) return wrap(midLabel(e, q) + ' ' + q.q, 3890) + 2.2;
+  const cols = midColumns(q), inline = !q.standalone && !q.q && cols > 1, w = (inline ? 3240 : 4020) / cols;
+  let lines = inline ? 0 : q.ordering ? 1 + wrap(q.q) : wrap(midLabel(e, q) + '  ' + q.q, 3890);
+  for (let j = 0; j < q.choices.length; j += cols) {
+   lines += Math.max(...q.choices.slice(j, j + cols).map(v => wrap('D. ' + v, w)));
+  }
+  return lines + (inline ? .2 : .38);
+ }
+
+ add('head');
+ add('ident', 'Họ và tên: ....................................................................................       Lớp: .........................');
+ left -= 2;
+
+ e.blocks.forEach((b, p) => {
+  const headerH = (b.heading ? 2 : 0) + (b.dir ? wrap(b.dir) + 0.8 : 0) + (b.title ? 1.6 : 0) + (b.text ? wrap(b.text) + 1 : 0);
+  const firstTwo = b.items.slice(0, 2).reduce((a, q) => a + cost(q), 0);
+  if (pg.length > 2 && left < Math.min(headerH + firstTwo, 48)) next();
+  left -= headerH;
+  if (b.heading) add('major', b.heading, { section: p });
+  if (b.dir) add('dir', b.dir, { section: b.heading ? undefined : p });
+  if (b.title) add('center', b.title, { block: p });
+  if (b.text) add('text', b.text, { block: p });
+  b.items.forEach((item, idx) => {
+   reserve(cost(item));
+   add('q', '', { item, section: !b.heading && !b.dir && idx === 0 ? p : undefined });
+  });
+ });
+
+ if (key) {
+  next();
+  add('keytitle', 'ĐÁP ÁN VÀ BẢNG ĐỐI CHIẾU');
+  add('center', (e.subject || ('TIẾNG ANH ' + e.g)) + ' – MÃ ĐỀ ' + e.code);
+  const mc = e.qs.filter(q => q.choices.length);
+  const open = e.qs.filter(q => !q.choices.length);
+  const answered = mc.filter(q => q.answer).length;
+  if (mc.length) {
+   add('sub', 'I. Đáp án trắc nghiệm (' + mc.length + ' câu' + (answered < mc.length ? ' · ' + answered + ' câu đã gắn đáp án' : '') + ')');
+   add('keytable');
+  }
+  if (open.length) {
+   add('sub', (mc.length ? 'II. ' : '') + 'Phần tự luận (' + open.length + ' câu)');
+   open.forEach(q => add('solution', q.answer || '(Chưa nhập đáp án gợi ý)', { n: q.n }));
+  }
+  const applied = e.sample?.applied || e.sample?.options;
+  if (applied?.shuffleAnswers || applied?.shuffleQuestions) {
+   add('sub', 'Đối chiếu với đề gốc');
+   const notes = [];
+   if (applied.shuffleAnswers) notes.push('Đã đảo phương án A–D');
+   if (applied.shuffleQuestions) notes.push('Đã đảo thứ tự câu hỏi trong từng phần');
+   if (applied.keepFixedChoices) notes.push('Giữ cố định các đáp án tổng hợp (All of the above, cả A và B...)');
+   add('note', notes.join(' · ') + '.');
+   const mapped = mc.map(q => 'Câu ' + q.n + ' (' + (letter(q) || '—') + ') ← Gốc ' + q.origN + (q.origLetter ? ' (' + q.origLetter + ')' : ''));
+   for (let i = 0; i < mapped.length; i += 4) {
+    add('rubric', mapped.slice(i, i + 4).join('   |   '));
+   }
+  }
+ }
+
+ return pages;
+}
+
+function sampleEmptyView(e) {
+ const has = sampleValid(e);
+ const actions = $('[data-do=save]').parentElement;
+ actions.hidden = !has;
+ $('#unitBoard').hidden = has;
+ $('#preview').classList.toggle('scope-open', !has);
+ if (has) return;
+ $('#unitBoard').innerHTML = `
+  <div class="subject-mark">${icon('swap')} Tạo đề từ file đề mẫu &nbsp; / &nbsp; Đảo đáp án &amp; câu hỏi</div>
+  <h2>Nhập file đề mẫu để tạo đề mới</h2>
+  <p>Tải lên tệp Word (.docx, .doc), PDF, ảnh chụp hoặc TXT của đề gốc. Hệ thống giữ nguyên cấu trúc các phần và đoạn văn, sau đó đảo phương án A–D hoặc đảo câu hỏi để tạo ra mã đề mới hoàn chỉnh.</p>
+  <div class="sm-hero-grid">
+   <div class="sm-feature"><b>1. Nhập đề gốc</b><span>Hỗ trợ nhận diện đáp án tô vàng, gạch chân, tô đỏ hoặc dấu * và bảng đáp án cuối đề.</span></div>
+   <div class="sm-feature"><b>2. Đảo thông minh</b><span>Đảo đáp án A–D, tùy chọn đảo câu trong phần, tự khóa đoạn điền từ và “All of the above”.</span></div>
+   <div class="sm-feature"><b>3. Xuất 1 hoặc nhiều mã đề</b><span>Tải Word bản học sinh / giáo viên hoặc tạo hàng loạt nhiều mã đề đóng gói sẵn trong 1 file ZIP.</span></div>
+  </div>
+  <div class="scope-footer">
+   <span class="unit-count">Xử lý hoàn toàn trên trình duyệt · Tệp gốc không gửi ra ngoài</span>
+   <button class="btn primary" data-do="sampleImport">${icon('folder')}Chọn file đề mẫu</button>
+  </div>`;
+}
+
+function sampleFields(e) {
+ if (!sampleValid(e)) {
+  $('#fields').innerHTML = `
+   <button class="dc-launch" data-do="sampleImport">${icon('folder')}Tải lên file đề mẫu${icon('plus')}</button>
+   <p class="muted sm-side-note">Chọn file Word, PDF, ảnh hoặc dán đề gốc để bắt đầu đảo đáp án và tạo mã đề mới.</p>`;
+  return;
+ }
+ const opts = e.sample.options;
+ const mcCount = e.qs.filter(q => q.choices.length).length;
+ const openCount = e.qs.length - mcCount;
+ const sections = e.blocks.map((b, i) => {
+  const range = b.items.length > 1 ? b.items[0].n + '–' + b.items.at(-1).n : b.items.length ? 'Câu ' + b.items[0].n : '';
+  const name = b.title || b.heading || (b.cloze ? 'Bài điền từ' : b.text ? 'Đọc hiểu' : 'Phần ' + (i + 1));
+  return '<div class="section-entry"><button class="section-jump sm-sec-jump" data-do="jump" data-v="' + i + '" title="' + esc(name) + '"><span>' + esc(name) + '</span><small>' + esc(range) + '</small></button></div>';
+ }).join('');
+
+ $('#fields').innerHTML = `
+  <button class="dc-current" data-do="sampleImport">
+   <span>${icon('file')}${esc(e.sample.fileName || 'Đề mẫu đã nhập')}${icon('pen')}</span>
+   <strong>${e.qs.length} câu (${mcCount} trắc nghiệm${openCount ? ' · ' + openCount + ' tự luận' : ''})</strong>
+   <small>Bấm để đổi file hoặc duyệt lại đề gốc</small>
+  </button>
+  <div class="mid-config">
+   <div class="split">
+    <div><div class="label">Thời gian</div><button class="unit-btn" data-do="headerEdit">${icon('time')}<span>${e.mins} phút</span>${icon('down')}</button></div>
+    <div><div class="label">Mã đề</div><button class="unit-btn" data-do="headerEdit"><span>${esc(e.code)}</span>${icon('pen')}</button></div>
+   </div>
+   <button data-do="headerEdit" class="school-name" title="Sửa thông tin đầu đề">${icon('book')}<span>${esc(e.school || 'Thêm tên trường')}</span>${icon('pen')}</button>
+   <div class="field-head"><strong>Tùy chọn đảo đề</strong></div>
+   <div class="sm-toggles">
+    <label class="checkline"><input id="smOptAns" type="checkbox" ${opts.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
+    <label class="checkline"><input id="smOptQs" type="checkbox" ${opts.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần</label>
+    <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “All of the above / Cả A và B”</label>
+   </div>
+   <div class="field-head"><strong>Các phần trong đề</strong><span class="pill">${e.blocks.length} phần</span></div>
+   <div class="section-list">${sections}</div>
+   <button class="remix" data-do="sampleShuffleOnly">${icon('swap')}Đảo đáp án, giữ thứ tự câu</button>
+   <button class="dc-launch sm-batch-btn" data-do="sampleBatch">${icon('download')}Tạo nhiều mã đề (.zip)${icon('plus')}</button>
+  </div>`;
+}
+
+function openSampleImport(forceFresh = false) {
+ const hasExisting = !forceFresh && sampleValid(exam) && exam.sample?.sections?.length;
+ const state = {
+  fileName: hasExisting ? exam.sample.fileName : '',
+  raw: '',
+  keys: '',
+  files: [],
+  scanned: false,
+  reuse: !!hasExisting,
+  meta: {
+   school: hasExisting ? exam.school : (profile.school || ''),
+   title: hasExisting ? exam.title : 'ĐỀ KIỂM TRA',
+   year: hasExisting ? exam.year : '2026-2027',
+   subject: hasExisting ? exam.subject : '',
+   g: hasExisting ? exam.g : (exam?.g || 10),
+   mins: hasExisting ? exam.mins : 45,
+   code: hasExisting ? exam.code : '101'
+  },
+  options: hasExisting
+   ? clone(exam.sample.options)
+   : { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
+  sections: hasExisting ? clone(exam.sample.sections) : [],
+  lastParse: null
+ };
+ smImportStep(state);
+}
+
+function smImportStep(state) {
+ const reuseBox = state.reuse
+  ? '<div class="dc-stored"><span>Đang có đề mẫu <b>' + esc(state.fileName || 'đã nhập') + '</b> (' + state.sections.reduce((a, s) => a + s.items.length, 0) + ' câu).</span><button class="subtle" id="smReplaceFile" type="button">Nhập file đề khác</button></div>'
+  : '';
+ const body = `
+  <div class="dc-steps">
+   <span class="now"><b>1</b>Nhập file đề mẫu</span>
+   <span><b>2</b>Duyệt &amp; tạo đề mới</span>
+  </div>
+  ${reuseBox}
+  <section id="smSource" ${state.reuse ? 'hidden' : ''}>
+   <div id="smDrop" class="dc-drop">
+    <input hidden type="file" id="smFiles" multiple accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt">
+    <button type="button" id="smBrowse" class="btn">${icon('folder')}Chọn tệp đề mẫu</button>
+    <div><b>Hoặc kéo thả file đề mẫu vào đây</b><p>Word (.docx, .doc), PDF, ảnh chụp, TXT · Tối đa 25 MB</p></div>
+   </div>
+   <p class="dc-status" id="smProgress" role="status">${esc(state.files.join(' · '))}</p>
+   <div class="dc-row">
+    <label for="smRaw">Nội dung đề mẫu</label>
+    <button type="button" id="smExample" class="subtle">Thử ví dụ</button>
+    <button type="button" id="smClear" class="subtle">Xóa</button>
+   </div>
+   <textarea id="smRaw" class="control" rows="8" maxlength="550000" spellcheck="false" placeholder="Tải file ở trên hoặc dán toàn bộ đề thi mẫu vào đây…&#10;1. While we ____ donations, a family brought fifty books.&#10;A. sort   *B. were sorting   C. are sorting   D. have sorted">${esc(state.raw)}</textarea>
+   <label class="dc-option">Bảng đáp án bổ sung <span>(nếu đáp án nằm riêng)</span><input class="control" id="smKeys" placeholder="1.B   2.C   3.A   4.D" value="${esc(state.keys)}" maxlength="5000"></label>
+   <p class="dc-muted">Tự động nhận diện đáp án đánh dấu bằng tô vàng, gạch chân, chữ đỏ trong Word, dấu <b>*</b> trước phương án (ví dụ <code>*B.</code>), hoặc bảng ĐÁP ÁN cuối đề.</p>
+  </section>
+  <div class="sm-opt-box">
+   <b>Tùy chọn tạo đề mới</b>
+   <label class="checkline"><input type="checkbox" id="smInitAns" ${state.options.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
+   <label class="checkline"><input type="checkbox" id="smInitQs" ${state.options.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần (tự giữ nguyên thứ tự bài điền từ)</label>
+   <label class="checkline"><input type="checkbox" id="smInitFixed" ${state.options.keepFixedChoices ? 'checked' : ''}>Giữ cố định các đáp án “All of the above”, “Both A and B”, “Tất cả đều đúng”</label>
+  </div>
+  <div class="dc-private">${icon('check')}Tệp đề mẫu được đọc cục bộ trên máy của bạn, không tải lên máy chủ.</div>`;
+
+ modal('Thêm file đề mẫu', body, 'Tiếp tục duyệt đề', () => {
+  if (ctx.busy) return 'Đang đọc tệp. Vui lòng chờ hoàn tất.';
+  record();
+  if (!state.reuse) {
+   if (!state.raw.trim()) return 'Hãy chọn tệp đề mẫu hoặc dán nội dung đề.';
+   try {
+    const hash = JSON.stringify([state.raw, state.keys]);
+    if (hash !== state.lastParse) {
+     const parsed = sampleParse(state.raw, state.keys);
+     const count = parsed.sections.reduce((a, s) => a + s.items.length, 0);
+     if (!count) return 'Chưa nhận diện được câu hỏi nào. Kiểm tra đánh số câu (1., Question 1:) và các lựa chọn A, B, C, D hoặc bấm “Thử ví dụ”.';
+     state.sections = parsed.sections;
+     const m = parsed.meta;
+     if (m.school) state.meta.school = m.school;
+     if (m.title) state.meta.title = m.title;
+     if (m.year) state.meta.year = m.year;
+     if (m.g) state.meta.g = m.g;
+     if (m.subject) state.meta.subject = m.subject;
+     if (m.mins) state.meta.mins = m.mins;
+     if (m.code) state.meta.code = m.code;
+     if (!state.fileName) state.fileName = state.files[0] || 'Đề dán trực tiếp';
+     state.lastParse = hash;
+    }
+   } catch (err) {
+    return err.message;
+   }
+  }
+  smReviewStep(state);
+  return false;
+ }, '', true);
+ $('#modal').classList.add('dc-dialog');
+
+ const raw = $('#smRaw'), keys = $('#smKeys'), progress = $('#smProgress'), drop = $('#smDrop'), browse = $('#smBrowse');
+ const ctx = { cancelled: false, busy: false };
+ const record = () => {
+  state.raw = raw.value;
+  state.keys = keys.value;
+  state.options.shuffleAnswers = $('#smInitAns').checked;
+  state.options.shuffleQuestions = $('#smInitQs').checked;
+  state.options.keepFixedChoices = $('#smInitFixed').checked;
+ };
+ const clean = () => { ctx.cancelled = true; ctx.worker?.terminate(); };
+ $('#modal').addEventListener('close', clean, { once: true });
+
+ if (state.reuse) {
+  $('#smReplaceFile').onclick = () => {
+   state.reuse = false;
+   state.lastParse = null;
+   state.fileName = '';
+   smImportStep(state);
+  };
+ }
+ browse.onclick = () => $('#smFiles').click();
+ $('#smExample').onclick = () => {
+  if (raw.value.trim() && !window.confirm('Thay nội dung đang nhập bằng đề mẫu ví dụ?')) return;
+  raw.value = sampleDemoText();
+  keys.value = '';
+  state.files = ['De-mau-Tieng-Anh-10.docx'];
+  state.fileName = 'De-mau-Tieng-Anh-10.docx';
+  state.scanned = false;
+  progress.textContent = 'Ví dụ đề mẫu minh họa (15 câu · gồm trắc nghiệm, điền từ, đọc hiểu, viết câu)';
+  raw.scrollTop = 0;
+  record();
+ };
+ $('#smClear').onclick = () => {
+  raw.value = ''; keys.value = ''; state.files = []; state.fileName = ''; state.scanned = false;
+  progress.textContent = ''; record(); raw.focus();
+ };
+
+ const readFiles = async files => {
+  if (!files.length || ctx.busy) return;
+  ctx.busy = true; progress.classList.remove('bad');
+  const buttons = [browse, $('#smExample'), $('#smClear'), $('#form [type=submit]')];
+  buttons.forEach(el => el.disabled = true); raw.readOnly = true;
+  const errors = [];
+  for (const [idx, file] of [...files].entries()) {
+   if (ctx.cancelled) break;
+   ctx.report = msg => progress.textContent = (idx + 1) + '/' + files.length + ' · ' + file.name + ' · ' + msg;
+   ctx.report('Đang đọc…');
+   try {
+    const text = (await outlineFiles.extract(file, ctx)).trim();
+    if (ctx.cancelled) break;
+    if (!text) throw Error('Không tìm thấy chữ trong tệp.');
+    if (text.length + raw.value.length > 549990) throw Error('Nội dung quá dài.');
+    raw.value = (raw.value.trim() + '\n\n' + text).trim();
+    state.scanned ||= !!ctx.ocr;
+    state.files.push(file.name);
+    if (!state.fileName) state.fileName = file.name;
+    record();
+   } catch (e) {
+    errors.push(file.name + ' · ' + (e.name === 'PasswordException' ? 'PDF có mật khẩu.' : e.message || 'Không đọc được tệp.'));
+   }
+  }
+  if (ctx.worker) { ctx.worker.terminate(); ctx.worker = null; }
+  if (ctx.cancelled) return;
+  buttons.forEach(el => el.disabled = false); ctx.busy = false; raw.readOnly = false;
+  progress.textContent = [...state.files, ...errors, ...(state.scanned ? ['Đã OCR từ ảnh — hãy kiểm tra lại chữ và đáp án.'] : [])].join(' · ');
+  progress.classList.toggle('bad', errors.length > 0);
+  $('#smFiles').value = ''; raw.scrollTop = 0;
+ };
+
+ $('#smFiles').onchange = ev => readFiles(ev.target.files);
+ drop.ondragover = ev => { ev.preventDefault(); drop.classList.add('over'); };
+ drop.ondragleave = () => drop.classList.remove('over');
+ drop.ondrop = ev => { ev.preventDefault(); drop.classList.remove('over'); readFiles(ev.dataTransfer.files); };
+ raw.onpaste = ev => { if (ev.clipboardData.files.length) { ev.preventDefault(); readFiles(ev.clipboardData.files); } };
+}
+
+function smReviewStep(state) {
+ const allItems = () => state.sections.flatMap(s => s.items);
+ const body = `
+  <div class="dc-steps">
+   <span class="done"><b>${icon('check')}</b>Nhập file đề mẫu</span>
+   <span class="now"><b>2</b>Duyệt &amp; tạo đề mới</span>
+  </div>
+  ${state.scanned ? '<p class="dc-warning">Đề được đọc từ ảnh (OCR). Hãy rà soát nhanh chính tả và phương án đúng trước khi tạo đề mới.</p>' : ''}
+  <div class="dc-grid sm-meta-grid">
+   <label>Tiêu đề đề thi<input class="control" id="smTitle" value="${esc(state.meta.title)}" maxlength="90"></label>
+   <label>Môn / Lớp<input class="control" id="smSubject" value="${esc(state.meta.subject || ('TIẾNG ANH ' + state.meta.g))}" maxlength="50"></label>
+   <label>Mã đề mới<input class="control" id="smCode" value="${esc(sampleNextCode(state.meta.code))}" maxlength="6"></label>
+   <label>Thời gian (phút)<input class="control" id="smMins" type="number" min="1" max="240" value="${state.meta.mins}"></label>
+  </div>
+  <div class="dc-bar">
+   <div id="smSummary" aria-live="polite"></div>
+  </div>
+  <p class="dc-muted">Bấm vào phương án A, B, C, D để chọn hoặc đổi đáp án đúng. Đề vẫn tạo được ngay cả khi một số câu chưa gắn đáp án.</p>
+  <div id="smReviewList"></div>`;
+
+ const backBtn = '<button class="subtle" type="button" id="smBack">Quay lại</button>';
+ modal('Duyệt đề mẫu · ' + (state.fileName || 'Đề mới'), body, 'Tạo đề mới', () => {
+  state.meta.title = $('#smTitle').value.trim() || 'ĐỀ KIỂM TRA';
+  state.meta.subject = $('#smSubject').value.trim() || ('TIẾNG ANH ' + state.meta.g);
+  const code = $('#smCode').value.trim() || '102';
+  state.meta.mins = Math.max(1, Math.min(240, +$('#smMins').value || 45));
+  const cleanSecs = state.sections.filter(s => s.items.length > 0);
+  if (!cleanSecs.length) return 'Đề cần có ít nhất một câu hỏi.';
+
+  const srcCfg = {
+   ...state.meta,
+   fileName: state.fileName,
+   options: state.options,
+   sections: cleanSecs
+  };
+  const next = sampleBuildExam(srcCfg, exam?.sample ? exam : null, null, code);
+  exam = next;
+  answerTab = false;
+  zoom = 100;
+  render(true);
+  if (innerWidth <= 920) $('#preview').scrollIntoView({ behavior: 'smooth' });
+  notify('Đã tạo đề mới từ file mẫu · Mã đề ' + exam.code);
+ }, backBtn, true);
+ $('#modal').classList.add('dc-dialog');
+
+ $('#smBack').onclick = () => smImportStep(state);
+
+ function updateSummary() {
+  const items = allItems();
+  const mc = items.filter(q => !q.open);
+  const withKey = mc.filter(q => q.key >= 0 && q.key < 4).length;
+  const open = items.length - mc.length;
+  $('#smSummary').innerHTML = `<b>${items.length} câu hỏi</b> · ${mc.length} trắc nghiệm (${withKey} có đáp án${withKey < mc.length ? ', <span class="bad">' + (mc.length - withKey) + ' chưa chọn đáp án</span>' : ''})${open ? ' · ' + open + ' tự luận' : ''}`;
+ }
+
+ function drawList() {
+  let html = '';
+  state.sections.forEach((sec, si) => {
+   const label = sec.heading || sec.title || ('Phần ' + (si + 1));
+   html += `<div class="sm-sec-box" data-si="${si}">
+    <div class="sm-sec-head">
+     <div><b>${esc(label)}</b>${sec.cloze ? ' <span class="dc-tag">Điền từ · Giữ thứ tự câu</span>' : sec.passage ? ' <span class="dc-tag">Đọc hiểu</span>' : ''}</div>
+     ${!sec.cloze && sec.items.length > 1 ? '<label class="sm-lock"><input type="checkbox" data-seclock="' + si + '" ' + (sec.lockOrder ? 'checked' : '') + '>Khóa thứ tự câu</label>' : ''}
+    </div>
+    ${sec.dir ? '<p class="dc-muted sm-sec-dir">' + esc(sec.dir) + '</p>' : ''}
+    ${sec.passage ? '<div class="sm-passage-preview">' + (sec.title ? '<b>' + esc(sec.title) + '</b>\n' : '') + midText(sec.passage) + '</div>' : ''}
+    ${sec.items.map((q, qi) => `
+     <article class="dc-entry" data-si="${si}" data-qi="${qi}">
+      <div class="dc-entry-top">
+       <label><b>Câu ${q.origN}</b> ${q.open ? '<span class="pill">Tự luận</span>' : ''}</label>
+       ${!q.open ? '<label class="sm-lock"><input type="checkbox" data-qlock="1" ' + (q.lockChoices ? 'checked' : '') + '>Không đảo đáp án</label>' : ''}
+       <button type="button" class="subtle" data-editq="1">${icon('pen')}Sửa</button>
+       <button type="button" class="ico danger" data-delq="1" title="Xóa câu">${icon('trash')}</button>
+      </div>
+      ${q.q ? '<div class="dc-stem">' + lines(q.q) + '</div>' : ''}
+      ${!q.open
+       ? '<div class="dc-choice-list">' + q.choices.map((c, ci) => '<button type="button" data-pick="' + ci + '" aria-pressed="' + (q.key === ci) + '"><b>' + ABCD[ci] + '.</b> <span>' + esc(c) + '</span></button>').join('') + '</div>'
+       : '<div class="sm-open-ans">' + (q.prefix ? '<span>→ ' + esc(q.prefix) + ' …</span>' : '') + '<small>Đáp án gợi ý: ' + esc(q.answer || '(chưa có)') + '</small></div>'}
+      <div class="dc-edit" hidden>
+       <label>Nội dung câu hỏi<textarea class="control" data-field="q" rows="2">${esc(q.q)}</textarea></label>
+       ${!q.open
+        ? '<div class="dc-grid">' + q.choices.map((c, ci) => '<label>' + ABCD[ci] + '<input class="control" data-opt="' + ci + '" value="' + esc(c) + '"></label>').join('') + '</div>'
+        : '<label>Cụm từ gợi ý đầu dòng<input class="control" data-field="prefix" value="' + esc(q.prefix || '') + '"></label><label>Đáp án gợi ý<textarea class="control" data-field="answer" rows="2">' + esc(q.answer || '') + '</textarea></label>'}
+      </div>
+     </article>`).join('')}
+   </div>`;
+  });
+  $('#smReviewList').innerHTML = html;
+  updateSummary();
+ }
+
+ const box = $('#smReviewList');
+ box.onclick = ev => {
+  const btn = ev.target.closest('button');
+  if (!btn) return;
+  const art = btn.closest('.dc-entry');
+  if (!art) return;
+  const si = +art.dataset.si, qi = +art.dataset.qi, q = state.sections[si].items[qi];
+  if (btn.dataset.pick !== undefined) {
+   const ci = +btn.dataset.pick;
+   q.key = q.key === ci ? -1 : ci;
+   q.answer = q.key >= 0 ? q.choices[q.key] : '';
+   art.querySelectorAll('[data-pick]').forEach(el => el.setAttribute('aria-pressed', String(+el.dataset.pick === q.key)));
+   updateSummary();
+  } else if (btn.dataset.editq) {
+   const ed = art.querySelector('.dc-edit');
+   ed.hidden = !ed.hidden;
+   btn.innerHTML = ed.hidden ? icon('pen') + 'Sửa' : 'Xong';
+  } else if (btn.dataset.delq) {
+   state.sections[si].items.splice(qi, 1);
+   drawList();
+  }
+ };
+ box.onchange = ev => {
+  const el = ev.target;
+  if (el.dataset.seclock !== undefined) {
+   state.sections[+el.dataset.seclock].lockOrder = el.checked;
+   return;
+  }
+  const art = el.closest('.dc-entry');
+  if (!art) return;
+  const q = state.sections[+art.dataset.si].items[+art.dataset.qi];
+  if (el.dataset.qlock) q.lockChoices = el.checked;
+ };
+ box.oninput = ev => {
+  const el = ev.target, art = el.closest('.dc-entry');
+  if (!art) return;
+  const q = state.sections[+art.dataset.si].items[+art.dataset.qi];
+  if (el.dataset.opt !== undefined) {
+   const ci = +el.dataset.opt;
+   q.choices[ci] = el.value;
+   art.querySelectorAll('[data-pick] span')[ci].textContent = el.value;
+   if (q.key === ci) q.answer = el.value;
+  } else if (el.dataset.field === 'q') {
+   q.q = el.value;
+   const stem = art.querySelector('.dc-stem');
+   if (stem) stem.innerHTML = lines(el.value);
+  } else if (el.dataset.field === 'answer') {
+   q.answer = el.value;
+  } else if (el.dataset.field === 'prefix') {
+   q.prefix = el.value;
+  }
+ };
+
+ drawList();
+}
+
+function sampleEditQuestion(n) {
+ const item = exam.qs[n - 1];
+ if (!item) return;
+ const open = !item.choices.length;
+ let body = '<p class="mid-excerpt">Câu gốc số ' + item.origN + (item.origLetter ? ' · Đáp án gốc: ' + item.origLetter : '') + '</p>';
+ body += input(item.ordering ? 'Các câu cần sắp xếp' : 'Nội dung câu hỏi', 'q', item.q, 'rows="' + (item.ordering ? 7 : 3) + '" maxlength="1800"', true);
+ if (open) {
+  body += input('Cụm từ cho sẵn ở dòng trả lời', 'prefix', item.prefix || '', 'maxlength="120"') +
+   input('Đáp án gợi ý', 'answer', item.answer || '', 'rows="2" maxlength="1000"', true);
+ } else {
+  const curIdx = item.choices.indexOf(item.answer);
+  body += '<div class="label">Chọn đáp án đúng (có thể để trống nếu chưa có)</div><div class="option-grid mid-options">' +
+   item.choices.map((v, i) => '<div class="opt-edit"><label><input type="radio" value="' + i + '" name="answer" ' + (curIdx === i ? 'checked' : '') + '> ' + ABCD[i] + '</label><input class="control" aria-label="Đáp án ' + ABCD[i] + '" name="opt' + i + '" value="' + esc(v) + '" maxlength="420" required></div>').join('') +
+   '</div>';
+ }
+ modal('Chỉnh sửa câu ' + n, body, 'Lưu thay đổi', v => {
+  if (open) {
+   item.q = v.q.trim();
+   item.prefix = (v.prefix || '').trim();
+   item.answer = (v.answer || '').trim();
+  } else {
+   const choices = item.choices.map((_, k) => v['opt' + k].trim());
+   if (choices.some(a => !a)) return 'Nhập đủ bốn phương án A, B, C, D.';
+   item.q = v.q.trim();
+   item.standalone = !!item.q;
+   item.choices = choices;
+   item.answer = v.answer !== undefined && v.answer !== '' ? choices[+v.answer] : '';
+  }
+  exam.edited = true;
+  render();
+  notify('Đã cập nhật câu ' + n + '.');
+ }, '', true);
+}
+
+function sampleEditSection(i) {
+ const b = exam.blocks[i];
+ if (!b) return;
+ modal('Sửa đoạn văn / tiêu đề phần',
+  input('Tiêu đề phần', 'heading', b.heading || '', 'maxlength="140"') +
+  input('Yêu cầu / Hướng dẫn', 'dir', b.dir || '', 'maxlength="300"') +
+  input('Tiêu đề bài đọc', 'title', b.title || '', 'maxlength="140"') +
+  input('Nội dung đoạn văn', 'text', b.text || '', 'rows="10" maxlength="6000"', true),
+  'Lưu thay đổi', v => {
+   b.heading = v.heading.trim();
+   b.dir = v.dir.trim();
+   b.title = v.title.trim();
+   b.text = v.text.trim();
+   exam.edited = true;
+   render();
+   notify('Đã cập nhật nội dung phần.');
+  }, '', true);
+}
+
+function sampleSummaryDoc(exams) {
+ const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const pack = 'http://schemas.openxmlformats.org/package/2006/relationships';
+ const clean = s => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
+ const r = (s, b = false, sz = 24) => '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>' + (b ? '<w:b/>' : '') + '<w:sz w:val="' + sz + '"/></w:rPr><w:t xml:space="preserve">' + clean(s) + '</w:t></w:r>';
+ const para = (s, align = 'left', before = 40, after = 40) => '<w:p><w:pPr><w:spacing w:before="' + before + '" w:after="' + after + '"/><w:jc w:val="' + align + '"/></w:pPr>' + s + '</w:p>';
+
+ const first = exams[0];
+ const mcCount = first.qs.filter(q => q.choices.length).length;
+ let body = para(r('BẢNG ĐÁP ÁN TỔNG HỢP', true, 30), 'center', 0, 60);
+ body += para(r((first.title || 'ĐỀ KIỂM TRA') + ' · ' + (first.subject || ('TIẾNG ANH ' + first.g)), true, 24), 'center', 0, 140);
+
+ if (mcCount > 0) {
+  const cols = exams.length + 1;
+  const colW = Math.floor(9900 / cols);
+  const widths = [Math.min(1300, colW), ...Array(exams.length).fill(Math.floor((9900 - Math.min(1300, colW)) / exams.length))];
+  const sides = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'];
+  const headerRow = [para(r('Câu', true, 22), 'center'), ...exams.map(ex => para(r('Mã ' + ex.code, true, 22), 'center'))];
+  const dataRows = [];
+  for (let i = 0; i < mcCount; i++) {
+   const q0 = first.qs.filter(q => q.choices.length)[i];
+   const cells = [para(r(String(q0.n), true, 22), 'center')];
+   for (const ex of exams) {
+    const q = ex.qs.filter(x => x.choices.length)[i];
+    cells.push(para(r(q && q.answer ? letter(q) : '—', false, 22), 'center'));
+   }
+   dataRows.push(cells);
+  }
+  const allRows = [headerRow, ...dataRows];
+  body += '<w:tbl><w:tblPr><w:tblW w:w="' + widths.reduce((a, b) => a + b, 0) + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>' +
+   sides.map(t => '<w:' + t + ' w:val="single" w:sz="5" w:color="000000"/>').join('') +
+   '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>' +
+   widths.map(w => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>' +
+   allRows.map(row => '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + row.map((c, idx) => '<w:tc><w:tcPr><w:tcW w:w="' + widths[idx] + '" w:type="dxa"/></w:tcPr>' + c + '</w:tc>').join('') + '</w:tr>').join('') + '</w:tbl>';
+ }
+
+ body += '<w:sectPr><w:footerReference w:type="default" r:id="rId1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="965" w:bottom="850" w:left="965" w:header="370" w:footer="390" w:gutter="0"/></w:sectPr>';
+ const foot = para(r('Bảng đáp án tổng hợp (' + exams.map(x => x.code).join(', ') + ')', false, 20), 'right');
+ return wordPackage(body, foot, xml, ns, rel, pack, []);
+}
+
+function sampleBatchDialog() {
+ if (!sampleValid(exam)) return notify('Hãy nhập file đề mẫu trước.');
+ const body = `
+  <p class="muted">Sinh cùng lúc nhiều mã đề khác nhau từ đề mẫu hiện tại và tải về trong một tệp ZIP.</p>
+  <div class="split">
+   ${input('Số lượng mã đề (2–20)', 'count', 4, 'type="number" min="2" max="20" required')}
+   ${input('Mã đề bắt đầu', 'startCode', exam.code || '101', 'maxlength="6" required')}
+  </div>
+  <div class="sm-opt-box">
+   <b>Tệp có trong gói ZIP</b>
+   <label class="checkline"><input type="checkbox" name="incStudent" checked>Bản học sinh (.docx) cho từng mã đề</label>
+   <label class="checkline"><input type="checkbox" name="incTeacher" checked>Bản giáo viên có đáp án (.docx) cho từng mã đề</label>
+   <label class="checkline"><input type="checkbox" name="incSummary" checked>Bảng đáp án tổng hợp tất cả mã đề (.docx)</label>
+  </div>`;
+ modal('Tạo nhiều mã đề (.zip)', body, 'Tải gói ZIP', v => {
+  const count = Math.max(2, Math.min(20, +v.count || 4));
+  const startCode = (v.startCode || '101').trim();
+  const incStudent = !!v.incStudent;
+  const incTeacher = !!v.incTeacher;
+  const incSummary = !!v.incSummary;
+  if (!incStudent && !incTeacher && !incSummary) return 'Chọn ít nhất một loại tệp để xuất.';
+
+  const srcCfg = {
+   school: exam.school,
+   title: exam.title,
+   year: exam.year,
+   subject: exam.subject,
+   g: exam.g,
+   mins: exam.mins,
+   fileName: exam.sample.fileName,
+   options: exam.sample.options,
+   sections: exam.sample.sections
+  };
+
+  const baseSeed = (Date.now() ^ 0x5f3759df) >>> 0;
+  const variants = [];
+  const files = {};
+  for (let i = 0; i < count; i++) {
+   const code = i === 0 ? startCode : sampleNextCode(startCode, i);
+   const ex = sampleBuildExam(srcCfg, exam, (baseSeed + Math.imul(i + 1, 2654435761)) >>> 0, code);
+   variants.push(ex);
+   if (incStudent) files['De-ma-' + code + '-Hoc-sinh.docx'] = midDoc(ex, false);
+   if (incTeacher) files['De-ma-' + code + '-Giao-vien.docx'] = midDoc(ex, true);
+  }
+  if (incSummary) files['Bang-dap-an-tong-hop.docx'] = sampleSummaryDoc(variants);
+
+  const blob = new Blob([storedZip(files)], { type: 'application/zip' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Bo-de-mau-' + count + '-ma-de.zip';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  notify('Đã tạo gói ZIP gồm ' + count + ' mã đề (' + variants.map(x => x.code).join(', ') + ').');
+ });
+}
+
+function sampleRegenerate(onlyAnswers = false) {
+ if (!sampleValid(exam)) return openSampleImport();
+ const savedOpt = clone(exam.sample.options);
+ const runOpt = onlyAnswers
+  ? { ...savedOpt, shuffleAnswers: true, shuffleQuestions: false }
+  : savedOpt;
+ const srcCfg = {
+  school: exam.school,
+  title: exam.title,
+  year: exam.year,
+  subject: exam.subject,
+  g: exam.g,
+  mins: exam.mins,
+  fileName: exam.sample.fileName,
+  options: runOpt,
+  sections: exam.sample.sections
+ };
+ exam = sampleBuildExam(srcCfg, exam);
+ exam.sample.applied = clone(runOpt);
+ exam.sample.options = savedOpt;
+ answerTab = false;
+ render(true);
+ if (innerWidth <= 920) $('#preview').scrollIntoView({ behavior: 'smooth' });
+ notify((onlyAnswers ? 'Đã đảo đáp án' : 'Đã tạo đề mới từ đề mẫu') + ' · Mã đề ' + exam.code);
+}
+
+function sampleHandle(action, i) {
+ switch (action) {
+  case 'sampleImport': openSampleImport(false); return true;
+  case 'sampleBatch': sampleBatchDialog(); return true;
+  case 'sampleShuffleOnly':
+   guardDraft(() => sampleRegenerate(true));
+   return true;
+  case 'generate':
+   if (!sampleValid(exam)) { openSampleImport(); return true; }
+   guardDraft(() => sampleRegenerate(false));
+   return true;
+  case 'midQ': sampleEditQuestion(i); return true;
+  case 'midBlock': sampleEditSection(i); return true;
+  case 'reset':
+   confirmAction('Xóa đề mẫu đang soạn?', 'Xóa đề mẫu hiện tại để nhập tệp khác. Các đề đã lưu trong kho vẫn được giữ.', 'Đặt lại', () => {
+    exam = blankSample(exam.g);
+    answerTab = false;
+    zoom = 100;
+    render(true);
+   });
+   return true;
+  case 'help':
+   modal('Tạo đề từ file đề mẫu', '<ol class="guide"><li>Chọn tệp đề mẫu (.docx, .doc, .pdf, ảnh hoặc .txt) hoặc dán nội dung trực tiếp.</li><li>Hệ thống tự tách các phần, đoạn văn đọc hiểu, bài điền từ, câu trắc nghiệm và câu tự luận.</li><li>Chọn tùy chọn <b>Đảo đáp án A–D</b> và/hoặc <b>Đảo thứ tự câu hỏi trong từng phần</b>. Bài điền từ có số thứ tự trong đoạn văn luôn được giữ đúng thứ tự câu.</li><li>Bấm <b>Tạo đề mới</b> để sinh mã đề mới, hoặc dùng <b>Tạo nhiều mã đề (.zip)</b> để xuất hàng loạt nhiều mã đề Word kèm bảng đáp án tổng hợp.</li><li>Có thể bấm trực tiếp vào bất kỳ câu hỏi hoặc đoạn văn nào trên bản xem trước để chỉnh sửa trước khi tải Word hoặc in PDF.</li></ol>', null, null, '', true);
+   return true;
+ }
+ if (['export', 'save', 'midDownload', 'midPrint', 'quickprint', 'key'].includes(action) && !sampleValid(exam)) {
+  notify('Hãy nhập file đề mẫu trước.');
+  return true;
+ }
+ return false;
+}
+
+document.addEventListener('change', ev => {
+ if (!exam?.sample) return;
+ if (['smOptAns', 'smOptQs', 'smOptFixed'].includes(ev.target.id)) {
+  exam.sample.options.shuffleAnswers = $('#smOptAns').checked;
+  exam.sample.options.shuffleQuestions = $('#smOptQs').checked;
+  exam.sample.options.keepFixedChoices = $('#smOptFixed').checked;
+  put(sampleDraftKey, exam);
+ }
+});

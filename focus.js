@@ -4,7 +4,7 @@ const focusPools={};
 const focusNames=['Quảng cáo','Thông báo','Đọc 1 · Cộng đồng','Đọc 2 · Phát minh','Đọc 3 · Mở rộng','Sắp xếp câu','Lợi ích của phát minh'];
 const focusRanges=['1–5','6–10','11–15','16–20','21–26','27–28','150–180 từ'];
 const focusLevels='TH TH NB NB TH TH VD NB TH NB NB TH TH VD NB NB TH TH VD VD TH NB VD NB TH TH VD VD'.split(' ');
-const oldPaper=e=>!!(e?.mid&&e.g>=10&&!e.focus);
+const oldPaper=e=>!!(e?.mid&&!e.sample&&e.g>=10&&!e.focus);
 const oldView=g=>g>=10&&oldPaper(exam);
 const paperPool=(g,old=false)=>g>=10&&!old?focusPools[g]:midOptions[g];
 const partNames=(g,old=false)=>g>=10&&!old?focusNames:midNames;

@@ -1,5 +1,6 @@
 // Page sequence shared by the browser, print view and editable Word output.
 function midPages(e,key){
+ if(e.sample)return samplePages(e,key);
  if(e.outline)return dcPages(e,key);
  if(e.byUnit)return unitPages(e,key);
  if(e.focus)return focusPages(e,key);
@@ -80,16 +81,29 @@ function midPages(e,key){
  return pages;
 }
 const wordCount=s=>s.trim().split(/\s+/).filter(Boolean).length;
-const midLabel=(e,q)=>(e.levels?'('+q.level+') ':'')+'Question '+q.n+':';
+const midLabel=(e,q)=>(e.levels&&q.level?'('+q.level+') ':'')+'Question '+q.n+':';
 function midColumns(q){
  const n=q.n,len=Math.max(...q.choices.map(s=>s.length));
+ if(q.sample)return len<=14?4:len<=34?2:1;
  if(q.focus)return n<=15?(len<=15?4:len<=33?2:1):(len<=13?4:len<=34?2:1);
  if(q.junior)return n<=15?(len<=15?4:len<=31?2:1):(len<=15?4:len<=36?2:1);
  if(n>=11&&n<=15||n===18||n===21)return 1;
  if(n<=10)return len<=16?4:len<=34?2:1;
  return len<=14?4:len<=35?2:1
 }
-const midKeyRows=e=>{const size=e.outline&&!dcMixed(e)?8:e.focus?7:6;return Array.from({length:e.outline&&!dcMixed(e)?5:4},(_,r)=>e.qs.slice(r*size,(r+1)*size).map(q=>q.n+'. '+letter(q)))};
+const midKeyRows=e=>{
+ if(e.sample){
+  const mc=e.qs.filter(q=>q.choices.length);
+  if(!mc.length)return [];
+  const size=mc.length<=16?Math.min(4,mc.length):mc.length<=24?6:mc.length<=35?7:8;
+  const rows=Math.ceil(mc.length/size);
+  return Array.from({length:rows},(_,r)=>Array.from({length:size},(_,c)=>{
+   const q=mc[r*size+c];
+   return q?q.n+'. '+(letter(q)||'—'):'';
+  }));
+ }
+ const size=e.outline&&!dcMixed(e)?8:e.focus?7:6;return Array.from({length:e.outline&&!dcMixed(e)?5:4},(_,r)=>e.qs.slice(r*size,(r+1)*size).map(q=>q.n+'. '+letter(q)));
+};
 function midDoc(e,key=false){
  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
  const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -100,7 +114,7 @@ function midDoc(e,key=false){
  const rich=s=>s.split(/(\*\*[^*]+\*\*|\(\d+\) *_+|\bNOT\b)/g).map(t=>t.startsWith('**')?r(t.slice(2,-2),'bu'):r(t.replace(') _',') _'),t==='NOT'||/^\(\d+\)/.test(t)?'b':'')).join('');
  let newPage=false,pageNo=1;
  function para(content,options={}){
-   const {keep=false,align='left',before=0,after=0,indent=0,line=e.outline?278:e.focus?[0,312,272,282,266,292][pageNo]:e.g<10?[0,295,264,324,308][pageNo]:pageNo===4?292:pageNo===5?290:pageNo===1?262:pageNo===3?292:276,leader=''}=options;
+   const {keep=false,align='left',before=0,after=0,indent=0,line=e.outline||e.sample?278:e.focus?[0,312,272,282,266,292][pageNo]:e.g<10?[0,295,264,324,308][pageNo]:pageNo===4?292:pageNo===5?290:pageNo===1?262:pageNo===3?292:276,leader=''}=options;
    const start=newPage;newPage=false;
    return '<w:p><w:pPr>'+(keep?'<w:keepNext/>':'')+(start?'<w:pageBreakBefore/>':'')+'<w:widowControl w:val="0"/>'+(leader?'<w:tabs><w:tab w:val="right" w:leader="'+leader+'" w:pos="10036"/></w:tabs>':'')+'<w:spacing w:before="'+before+'" w:after="'+after+'" w:line="'+line+'" w:lineRule="exact"/>'+(indent?'<w:ind w:firstLine="'+indent+'"/>':'')+'<w:jc w:val="'+align+'"/></w:pPr>'+content+'</w:p>';
  }
@@ -119,13 +133,13 @@ function midDoc(e,key=false){
  function question(q){
    const {n}=q,style={before:n>=25?100:n>=16?50:10};
    let label=r(midLabel(e,q),'b'),columns=midColumns(q);
-   if(!q.standalone&&!q.q&&n<=(q.junior||q.focus?15:10)&&columns>1){
+   if(!q.standalone&&!q.q&&(q.sample||n<=(q.junior||q.focus?15:10))&&columns>1){
      const widths=columns===4?[2040,2011,2011,2011,2011]:[2040,4022,4022];
      const lines=[];
      for(let i=0;i<4;i+=columns)lines.push([para(i?'':label),...q.choices.slice(i,i+columns).map((_,k)=>para(option(q,i+k)))]);
      body+=table(lines,widths);return;
    }
-   if(e.outline?q.ordering:(q.focus?n>=27:n===23||n===24)){
+   if(e.outline||e.sample?q.ordering:(q.focus?n>=27:n===23||n===24)){
      body+=para(label,{...style,keep:true});
      q.q.split('\n').forEach(line=>{let parts=line.match(/^([a-f]\. )(.*)/);body+=para(parts?r(parts[1],'b')+r(parts[2]):r(line),{align:'both'})});
    }else body+=para(label+(q.q?r(' ')+rich(q.q):''),{...style,keep:true});
@@ -146,7 +160,7 @@ function midDoc(e,key=false){
      switch(kind){
        case 'head':body+=table([
          [para(r(e.school,'b')),para(r(e.title+'\nNĂM HỌC '+e.year,'b'))],
-         [para(r('Đề kiểm tra có '+pageCount+' trang')),para(r('MÔN: ','b')+r('TIẾNG ANH '+e.g+'    ')+r('MÃ ĐỀ: '+e.code,'b'))+para(r('Thời gian: '+e.mins+' phút (không kể thời gian giao đề)','i',22),{after:110})]
+         [para(r('Đề kiểm tra có '+pageCount+' trang')),para(r('MÔN: ','b')+r((e.sample&&e.subject?e.subject:'TIẾNG ANH '+e.g)+'    ')+r('MÃ ĐỀ: '+e.code,'b'))+para(r('Thời gian: '+e.mins+' phút (không kể thời gian giao đề)','i',22),{after:110})]
        ],[4750,5220],true,100,24);break;
        case 'ident':body+=para(r(text,'i'),{before:90,after:30});break;
        case 'major':body+=para(r(text,'bu'),{before:pi===0?150:node.essay?120:0,keep:true});break;
@@ -161,7 +175,7 @@ function midDoc(e,key=false){
        case 'keytitle':body+=para(r(text,'b',28),{align:'center',line:345,after:40});break;
        case 'sub':body+=para(r(text,'b'),{before:175,after:68});break;
        case 'bold':body+=para(r(text,'b'),{after:28});break;
-       case 'keytable':body+=table(midKeyRows(e).map(row=>row.map(c=>para(r(c,'b'),{align:'center'}))),e.outline&&!dcMixed(e)?Array(8).fill(1260):e.focus?Array(7).fill(1440):Array(6).fill(1680),true,35,62);break;
+       case 'keytable':{const rows=midKeyRows(e);if(rows.length){const cols=rows[0].length;body+=table(rows.map(row=>row.map(c=>para(r(c,'b'),{align:'center'}))),Array(cols).fill(Math.floor(10080/cols)),true,35,62)}break}
        case 'solution':body+=para(r(node.n+'. ','b')+r(text),{before:70});break;
        case 'note':body+=para(r(text,'i'),{after:38});break;
        case 'rubric':body+=para(r('– '+text));break;

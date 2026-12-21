@@ -66,7 +66,7 @@ function prepareBankDraft(e){
  return e;
 }
 function prepareReadings(e){
- if(!e?.mid||e.blocks?.length!==7)return e;
+ if(!e?.mid||e.sample||e.blocks?.length!==7)return e;
  if(e.savedId||e.edited)return loadMid(e,e.blocks);
  for(const p of e.focus?[2,3,4]:[2,3]){
    const b=e.blocks[p];
