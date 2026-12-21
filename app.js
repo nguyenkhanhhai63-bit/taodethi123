@@ -41,7 +41,7 @@ function put(k,v){try{localStorage.setItem('engtest:'+k,JSON.stringify(v));retur
 let profile=get('profile',{name:'',school:''}),saved=get('saved',[]),custom=get('custom',[]);
 const bank=()=>[...custom,...original];
 const defaultExam=(g=10)=>({g,units:[g<10?7:4],mins:15,counts:[3,4,2,1],code:g<10?String(g*100+1):String(g*10+1),name:'',title:'',school:g<10&&/THPT/i.test(profile.school)?'':profile.school,qs:[],savedId:''});
-let exam=prepareBankDraft(get('draft',null)),answerTab=false,zoom=100,submitting=null,filter={g:0,u:0,t:-1,search:'',user:false,page:1};
+let exam=prepareBankDraft(get('draft',null)),answerTab=false,zoom=100,submitting=null,filter={g:0,u:0,t:-1,search:'',user:false,page:1,kind:'all'};
 const sum=arr=>arr.reduce((a,b)=>a+b,0),total=()=>sum(exam.counts);
 const titleOf=e=>e.title||'ĐỀ KIỂM TRA '+e.mins+' PHÚT';
 const scopeOf=e=>e.sample?sampleScope(e):e.outline?'Theo đề cương · '+dcNumber(dcTarget(e.outline).actual)+'% · '+unitList(e.units):e.byUnit?'Giữa kỳ II · '+unitList(e.units):e.mid?(oldPaper(e)?'Giữa kỳ II · Mẫu cũ':'Giữa kỳ II'):e.units.length===topics[e.g].length?'Tổng hợp '+e.units.length+' Unit':e.units.length===1?'Unit '+e.units[0]+': '+topics[e.g][e.units[0]-1]:'Units '+e.units.join(', ');
@@ -182,16 +182,17 @@ function renderPaperOnly(){
   if(isMid()&&answerTab&&(!exam.sample||sampleValid(exam)))$('#paper').insertAdjacentHTML('afterbegin','<div class="key-note">Đáp án đúng được tô vàng.<button data-do="jump" data-v="7">'+(exam.sample?'Xem bảng đáp án':'Xem gợi ý chấm')+'</button></div>');
   applyZoom();
  }
- $('#builder h1').textContent=exam.sample?(exam.subject?'Văn phòng · '+exam.subject:'Văn phòng · Đa môn'):isMid()?'Tiếng Anh '+exam.g+' · Giữa kỳ II':'Tiếng Anh '+exam.g+' · Đề tùy chỉnh';
+ const isDoc=!!exam.sample?.docMode;
+ $('#builder h1').textContent=exam.sample?(isDoc?'Văn bản hành chính · A4':(exam.subject?'Văn phòng A4 · '+exam.subject:'Văn phòng A4 · Đa môn')):isMid()?'Tiếng Anh '+exam.g+' · Giữa kỳ II':'Tiếng Anh '+exam.g+' · Đề tùy chỉnh';
  const badgeEl=$('#docBadge');
  if(badgeEl){
   const empty=exam.sample?!sampleValid(exam):exam.byUnit&&!exam.units.length;
-  badgeEl.hidden=empty||!exam.qs?.length;
-  if(!badgeEl.hidden)badgeEl.textContent=(exam.sample&&exam.subject?exam.subject+' · ':'')+exam.qs.length+' câu · '+exam.mins+' phút · Mã '+exam.code;
+  badgeEl.hidden=empty||(!isDoc&&!exam.qs?.length);
+  if(!badgeEl.hidden)badgeEl.textContent=isDoc?('Văn bản A4 · '+exam.blocks.length+' mục'):((exam.sample&&exam.subject?exam.subject+' · ':'')+exam.qs.length+' câu · '+exam.mins+' phút · Mã '+exam.code);
  }
 }
 function updateProfile(){
- let full=profile.name.trim().split(/\s+/);$('#initials').textContent=profile.name?(full.length>1?full.at(-2)[0]+full.at(-1)[0]:full[0].slice(0,2)).toUpperCase():'GV'
+ let full=profile.name.trim().split(/\s+/);$('#initials').textContent=profile.name?(full.length>1?full.at(-2)[0]+full.at(-1)[0]:full[0].slice(0,2)).toUpperCase():'VP'
 }
 function modal(title,body,submit,callback,extra='',wide=false){
  const d=$('#modal');$('#form').innerHTML='<div class="modal-header"><h2>'+esc(title)+'</h2><button type="button" class="ico" aria-label="Đóng" data-do="close">'+icon('close')+'</button></div><div class="modal-body">'+body+'<p role="alert" id="error"></p></div><div class="form-actions">'+extra+'<span style="flex:1"></span><button type="button" class="btn" data-do="close">'+(submit?'Hủy':'Đóng')+'</button>'+(submit?'<button type="submit" class="btn primary">'+esc(submit)+'</button>':'')+'</div>';
@@ -281,7 +282,7 @@ function editHeader(){
  })
 }
 function profileDialog(){
- modal('Thông tin giáo viên',input('Tên giáo viên','name',profile.name,'maxlength="60" placeholder="Nhập họ và tên"')+input('Tên trường','school',profile.school,'maxlength="100" placeholder="Nhập tên trường"')+'<p class="muted">Tên trường được in ở đầu đề. Thông tin chỉ lưu trên trình duyệt này.</p>','Lưu thông tin',v=>{profile={name:v.name.trim(),school:v.school.trim()};put('profile',profile);if(!isMid()||profile.school)exam.school=profile.school;updateProfile();render();notify('Đã lưu thông tin giáo viên.')},'<button type="button" class="subtle" data-do="openBackup">'+icon('save')+'Sao lưu / Khôi phục (.json)</button>')
+ modal('Thông tin đơn vị & Người soạn',input('Họ và tên','name',profile.name,'maxlength="60" placeholder="Nhập họ và tên"') + input('Tên cơ quan / Trường học','school',profile.school,'maxlength="100" placeholder="Nhập tên cơ quan hoặc trường học"') + '<p class="muted">Tên đơn vị được in tự động ở đầu trang A4. Dữ liệu chỉ lưu cục bộ trên trình duyệt này.</p>','Lưu thông tin',v=>{profile={name:v.name.trim(),school:v.school.trim()};put('profile',profile);if(!isMid()||profile.school)exam.school=profile.school;updateProfile();render();notify('Đã lưu thông tin đơn vị.')},'<button type="button" class="subtle" data-do="openBackup">'+icon('save')+'Sao lưu / Khôi phục (.json)</button>')
 }
 function editor(q,where,index=-1){
  const inBank=where==='bank',fresh=index===-1,writing=q.t===3;
@@ -335,10 +336,65 @@ function replacePicker(i){
  $$('[data-choice]').forEach(b=>b.onclick=()=>{exam.qs[i]=variant(pool[+b.dataset.choice]);if(q.t===2)exam.qs.sort((a,b)=>a.t-b.t||(a.t===2?a.passage.localeCompare(b.passage):0));$('#modal').close();render();notify('Đã thay câu hỏi.')})
 }
 const isOfficeHash=()=>location.hash==='#van-phong'||location.hash==='#de-mau';
-const route=()=>location.hash==='#kho-de'?'saved':location.hash==='#cau-hoi'?'bank':'builder';
+const route=()=>location.hash==='#mon-hoc'?'subjects':location.hash==='#kho-de'?'saved':location.hash==='#cau-hoi'?'bank':'builder';
+function renderSubjectsPage(){
+ const upcoming=[
+  {name:'Toán học',sub:'TOÁN HỌC',desc:'Đại số, Giải tích, Hình học · Trắc nghiệm 4 phương án, Đúng/Sai & Tự luận.'},
+  {name:'Vật lý',sub:'VẬT LÝ',desc:'Cơ học, Điện học, Quang học, Hạt nhân · Hỗ trợ đơn vị đo và công thức.'},
+  {name:'Hóa học',sub:'HÓA HỌC',desc:'Hóa vô cơ, hữu cơ, phương trình phản ứng và bài tập trắc nghiệm.'},
+  {name:'Ngữ văn',sub:'NGỮ VĂN',desc:'Đọc hiểu ngữ liệu, Nghị luận xã hội, Nghị luận văn học & trình bày văn bản A4.'},
+  {name:'Lịch sử & Địa lý',sub:'LỊCH SỬ',desc:'Tư liệu lịch sử, địa lý tự nhiên – kinh tế xã hội & kiểm tra định kỳ.'},
+  {name:'KHTN · Sinh · Tin học',sub:'KHOA HỌC TỰ NHIÊN',desc:'Khoa học tự nhiên THCS, Sinh học, Tin học và Công nghệ THPT.'}
+ ];
+ $('#subjectsPage').innerHTML=`
+  <div class="subhub-head">
+   <div>
+    <span class="subhub-eyebrow">${icon('book')}HỆ SINH THÁI MÔN HỌC MỞ RỘNG</span>
+    <h1>Kho môn học &amp; Ngân hàng chuyên biệt</h1>
+    <p class="muted">Nền tảng chính <b>Văn phòng A4</b> dùng chung cho mọi cơ quan và mọi môn học. Bên dưới là các học phần ngân hàng câu hỏi chuyên sâu theo từng môn — <b>Tiếng Anh 6–12</b> đã sẵn sàng, các môn còn lại sẽ được bổ sung theo từng phiên bản.</p>
+   </div>
+   <button class="btn primary" data-do="sample">${icon('file')}Về Văn phòng A4</button>
+  </div>
+
+  <div class="subhub-ready card">
+   <div class="subhub-ready-top">
+    <div>
+     <span class="subhub-badge ready">${icon('check')}Đã sẵn sàng · 7 khối lớp (6–12)</span>
+     <h2>Tiếng Anh 6–12 · Global Success</h2>
+     <p class="muted">Đầy đủ bộ đề soạn sẵn, tạo đề tự động theo Unit, bám sát đề cương ôn tập và ngân hàng câu hỏi kèm đọc hiểu có trích nguồn.</p>
+    </div>
+   </div>
+   <div class="subhub-actions">
+    <button class="btn primary" data-do="openEngMode" data-v="scoped">${icon('book')}Soạn theo Unit</button>
+    <button class="btn" data-do="openEngMode" data-v="outline">${icon('file')}Tạo theo đề cương</button>
+    <button class="btn" data-do="openEngMode" data-v="mid">${icon('list')}Đề giữa kỳ soạn sẵn</button>
+    <a class="btn" href="#cau-hoi">${icon('library')}Ngân hàng câu Tiếng Anh</a>
+   </div>
+  </div>
+
+  <div class="subhub-section-title">
+   <h3>Các môn học sẽ bổ sung ngân hàng câu hỏi sau</h3>
+   <span class="muted">Hiện tại vẫn có thể trộn đề &amp; trình bày A4 ngay bằng file tải lên</span>
+  </div>
+  <div class="subhub-grid">
+   ${upcoming.map(m=>`
+    <article class="card subhub-card">
+     <div class="subhub-card-top">
+      <h4>${esc(m.name)}</h4>
+      <span class="subhub-badge soon">Sắp bổ sung</span>
+     </div>
+     <p class="muted">${esc(m.desc)}</p>
+     <button class="btn sm" data-do="openSubjectOffice" data-v="${esc(m.sub)}">${icon('swap')}Dùng ngay với Văn phòng A4</button>
+    </article>`).join('')}
+  </div>`;
+}
 function navigate(){
  if(showOriginalSource())return;
- const page=route();$('#builder').hidden=page!=='builder';$('#library').hidden=page==='builder';if($('#builderActions'))$('#builderActions').hidden=page!=='builder';
+ const page=route();
+ $('#builder').hidden=page!=='builder';
+ $('#library').hidden=page!=='saved'&&page!=='bank';
+ if($('#subjectsPage'))$('#subjectsPage').hidden=page!=='subjects';
+ if($('#builderActions'))$('#builderActions').hidden=page!=='builder';
  document.body.classList.remove('expanded');$('#fullbtn').innerHTML=icon('expand');$('#fullbtn').title='Toàn màn hình';$('#fullbtn').setAttribute('aria-label','Toàn màn hình');$('#modal').close();closeExport();
  if(page==='builder'){
   const grade=linkedGrade();
@@ -346,29 +402,42 @@ function navigate(){
   else if(location.hash==='#tao-de'&&exam.sample){templateMode(true,lastMidGrade(),false,true)}
   else if(grade&&(!isMid()||exam.sample||exam.g!==grade))templateMode(true,grade);
   render();
- }else if(page==='bank'){bankMode(isMid()||pendingPart!==null)}else{filter={g:0,u:0,t:-1,user:false,search:'',page:1};library()}
- const activeTab=page==='saved'?'kho-de':page==='bank'?'cau-hoi':exam.sample?'van-phong':'tao-de';
+ }else if(page==='subjects'){renderSubjectsPage()}
+ else if(page==='bank'){bankMode(isMid()||pendingPart!==null)}
+ else{filter={g:0,u:0,t:-1,search:'',user:false,page:1,kind:'all'};library()}
+ const activeTab=page==='saved'?'kho-de':(page==='subjects'||page==='bank'||!exam.sample)?'mon-hoc':'van-phong';
  $$('nav a').forEach(a=>{const active=a.dataset.page===activeTab;a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  window.scrollTo(0,0);
  if(location.hash==='#de-cuong')openOutline();
 }
 function library(){
  const isBank=route()==='bank';let g=filter.g;if(isBank&&filter.mid)return midLibrary();
- $('#library').innerHTML='<div class="titlebar"><h1>'+(isBank?'Ngân hàng câu hỏi':'Kho đề thi')+'</h1><button class="btn primary" data-do="'+(isBank?'addBank':'builder')+'">'+icon(isBank?'plus':'squarePen')+(isBank?'Thêm câu hỏi':'Soạn đề thi')+'</button></div><div class="card libcard">'+(isBank?bankTabs(false):'')+'<div class="filters"><div class="withicon">'+icon('search')+'<input class="control" id="search" placeholder="Tìm '+(isBank?'câu hỏi':'đề thi')+'…" aria-label="Tìm kiếm" value="'+esc(filter.search)+'"></div>'+selectControl('filterGrade',[[0,'Tất cả lớp'],...midGrades.map(n=>[n,'Lớp '+n])],g,'','Khối lớp')+selectControl('filterUnit',[[0,'Tất cả Unit'],...topics[g||6].map((_,i)=>[i+1,'Unit '+(i+1)+(g?': '+topics[g][i]:'')])],filter.u,'','Unit')+(isBank?selectControl('filterType',[[-1,'Tất cả dạng'],...cats.map((c,i)=>[i,c])],filter.t,'','Loại')+'<label class="checkline"><input id="filterMine" type="checkbox" '+(filter.user?'checked':'')+'> Câu của tôi</label>':'')+'</div><div id="results"></div></div>';
+ if(!isBank){
+  $('#library').innerHTML='<div class="titlebar"><h1>Kho tài liệu &amp; Đề đã lưu</h1><button class="btn primary" data-do="sample">'+icon('file')+'Mở Văn phòng A4</button></div><div class="card libcard"><div class="filters"><div class="withicon">'+icon('search')+'<input class="control" id="search" placeholder="Tìm văn bản, môn học, mã đề…" aria-label="Tìm kiếm" value="'+esc(filter.search)+'"></div>'+selectControl('filterKind',[['all','Tất cả tài liệu'],['office','Văn phòng A4 & Đa môn'],['english','Môn Tiếng Anh 6–12']],filter.kind||'all','','Loại tài liệu')+'</div><div id="results"></div></div>';
+  $('#search').oninput=ev=>{filter.search=ev.target.value;filter.page=1;rowsView()};
+  $('#filterKind').onchange=ev=>{filter.kind=ev.target.value;filter.page=1;rowsView()};
+  rowsView();
+  return;
+ }
+ $('#library').innerHTML='<div class="titlebar"><h1>Ngân hàng câu hỏi · Tiếng Anh 6–12</h1><div class="flex" style="gap:8px"><a class="btn" href="#mon-hoc">'+icon('book')+'Kho môn học</a><button class="btn primary" data-do="addBank">'+icon('plus')+'Thêm câu hỏi</button></div></div><div class="card libcard">'+bankTabs(false)+'<div class="filters"><div class="withicon">'+icon('search')+'<input class="control" id="search" placeholder="Tìm câu hỏi…" aria-label="Tìm kiếm" value="'+esc(filter.search)+'"></div>'+selectControl('filterGrade',[[0,'Tất cả lớp'],...midGrades.map(n=>[n,'Lớp '+n])],g,'','Khối lớp')+selectControl('filterUnit',[[0,'Tất cả Unit'],...topics[g||6].map((_,i)=>[i+1,'Unit '+(i+1)+(g?': '+topics[g][i]:'')])],filter.u,'','Unit')+selectControl('filterType',[[-1,'Tất cả dạng'],...cats.map((c,i)=>[i,c])],filter.t,'','Loại')+'<label class="checkline"><input id="filterMine" type="checkbox" '+(filter.user?'checked':'')+'> Câu của tôi</label></div><div id="results"></div></div>';
  $('#search').oninput=ev=>{filter.search=ev.target.value;filter.page=1;rowsView()};
  $('#filterGrade').onchange=ev=>{filter.g=+ev.target.value;filter.u=0;filter.page=1;library()};
  $('#filterUnit').onchange=ev=>{filter.u=+ev.target.value;filter.page=1;rowsView()};
- if(isBank){$('#filterType').onchange=ev=>{filter.t=+ev.target.value;filter.page=1;rowsView()};$('#filterMine').onchange=ev=>{filter.user=ev.target.checked;filter.page=1;rowsView()}}
+ $('#filterType').onchange=ev=>{filter.t=+ev.target.value;filter.page=1;rowsView()};$('#filterMine').onchange=ev=>{filter.user=ev.target.checked;filter.page=1;rowsView()};
  rowsView()
 }
 function rowsView(){
  if(filter.mid&&route()==='bank')return midRows();
  const isBank=route()==='bank',query=filter.search.trim().toLowerCase();
- const arr=(isBank?bank():saved).filter(s=>(!filter.g||s.g===filter.g)&&(!filter.u||(isBank?filter.u===s.u:s.units.includes(filter.u)))&&(!isBank||((!filter.user||s.user)&&(filter.t<0||s.t===filter.t)))&&(isBank?[s.q,s.passage,s.source?.name,topics[s.g][s.u-1],...s.choices].join(' '):s.name+' '+s.code+' '+scopeOf(s)).toLowerCase().includes(query));
+ const arr=(isBank?bank():saved).filter(s=>{
+  if(isBank)return (!filter.g||s.g===filter.g)&&(!filter.u||filter.u===s.u)&&(!filter.user||s.user)&&(filter.t<0||s.t===filter.t)&&[s.q,s.passage,s.source?.name,topics[s.g][s.u-1],...s.choices].join(' ').toLowerCase().includes(query);
+  const kindOk=filter.kind==='all'||(filter.kind==='office'?!!s.sample:!s.sample);
+  return kindOk&&(s.name+' '+s.code+' '+(s.subject||'')+' '+scopeOf(s)).toLowerCase().includes(query);
+ });
  const pages=Math.ceil(arr.length/12);filter.page=Math.max(1,Math.min(filter.page,pages));
- let html='<div class="meta">'+arr.length+(isBank?' câu hỏi · Global Success':' đề thi · Lưu trên trình duyệt này')+'</div>';
+ let html='<div class="meta">'+arr.length+(isBank?' câu hỏi · Tiếng Anh Global Success':' tài liệu đã lưu trên trình duyệt này')+'</div>';
  if(isBank&&isMid())html+='<div class="bank-mode">Đang dùng mẫu giữa kỳ II. Để thêm câu lẻ, hãy chọn <button data-do="freeMode">Tùy chỉnh theo Unit</button>.</div>';
- if(!arr.length)html+='<div class="empty">'+icon(isBank?'library':'folder')+'<h2>'+(isBank||saved.length?'Không tìm thấy kết quả':'Chưa có đề thi đã lưu')+'</h2><p>'+(isBank||saved.length?'Thử thay đổi bộ lọc hoặc từ khóa.':'Khi soạn đề, bấm “Lưu đề” để xem lại tại đây.')+'</p></div>';
+ if(!arr.length)html+='<div class="empty">'+icon(isBank?'library':'folder')+'<h2>'+(isBank||saved.length?'Không tìm thấy kết quả':'Chưa có tài liệu đã lưu')+'</h2><p>'+(isBank||saved.length?'Thử thay đổi bộ lọc hoặc từ khóa.':'Khi soạn văn bản hoặc trộn đề, bấm “Lưu” để xem lại nhanh tại đây.')+'</p></div>';
  for(const item of arr.slice(12*(filter.page-1),12*filter.page)){
   const k=item.id||item.savedId;
   const act=(id,n,label,cls='')=>'<button data-do="'+id+'" data-v="'+k+'" class="'+(label?'btn sm':'ico')+' '+cls+'" title="'+(label||'Xóa')+'" aria-label="'+(label||'Xóa')+'">'+icon(n)+label+'</button>';
@@ -376,7 +445,10 @@ function rowsView(){
     const exists=!isMid()&&exam.qs.some(q=>q.id===k||q.q===item.q&&q.passage===item.passage&&q.answer===item.answer);
     html+='<div class="result"><div class="row-main"><div class="flex">'+badge(item.t)+'<span class="muted">Lớp '+item.g+' · Unit '+item.u+'</span></div><div class="flex">'+(item.user?act('deleteBank','trash','','danger')+act('editBank','pen','Sửa'):'')+(exists?'<span class="pill">Đã có trong đề</span>':(isMid()?'':act('use','plus','Thêm vào đề')))+'</div></div><p>'+lines(item.q)+'</p><details><summary>Xem chi tiết và đáp án</summary>'+(item.passage?'<p>'+lines(item.passage)+'</p>'+creditHTML(item):'')+(item.choices.length?'<div class="answers">'+item.choices.map((c,j)=>'<span class="'+(c===item.answer?'correct':'')+'">'+ABCD[j]+'. '+esc(c)+'</span>').join('')+'</div>':'<p class="correct">'+lines(item.answer)+'</p>')+'</details></div>'
   }else{
-   html+='<div class="result row-main"><div><h3>'+esc(item.name)+'</h3><p class="muted">'+(item.sample?esc(item.subject||'Đề mẫu'):'Lớp '+item.g)+' · '+esc(scopeOf(item))+' · '+item.qs.length+(item.mid&&!item.sample&&(!item.outline||dcMixed(item))?' câu + đoạn văn · ':' câu · ')+item.mins+' phút · Mã đề '+esc(item.code)+' · '+new Date(item.updated).toLocaleDateString('vi-VN')+'</p></div><div class="flex">'+act('open','folder','Mở đề')+act('deleteSaved','trash','','danger')+'</div></div>'
+   const metaLine=item.sample?.docMode
+    ? 'Văn bản A4 · '+item.blocks.length+' mục · '+new Date(item.updated).toLocaleDateString('vi-VN')
+    : (item.sample?esc(item.subject||'Đa môn'):'Tiếng Anh '+item.g)+' · '+esc(scopeOf(item))+' · '+item.qs.length+(item.mid&&!item.sample&&(!item.outline||dcMixed(item))?' câu + đoạn văn · ':' câu · ')+item.mins+' phút · Mã '+esc(item.code)+' · '+new Date(item.updated).toLocaleDateString('vi-VN');
+   html+='<div class="result row-main"><div><h3>'+esc(item.name)+'</h3><p class="muted">'+metaLine+'</p></div><div class="flex">'+act('open','folder','Mở lại')+act('deleteSaved','trash','','danger')+'</div></div>'
   }
  }
  if(pages>1)html+='<div class="pages"><button class="btn sm" data-do="prev" '+(filter.page===1?'disabled':'')+'>Trước</button> Trang '+filter.page+' / '+pages+' <button class="btn sm" data-do="next" '+(filter.page===pages?'disabled':'')+'>Sau</button></div>';
@@ -398,7 +470,27 @@ function guardDraft(fn){
 function handle(action,v,b){
  if(action==='outline'){openOutline();return}
  if(action==='openBackup'){$('#modal').close();sampleToolsDialog(3);return}
- if(action==='sample'){exam=readSampleDraft();answerTab=false;sampleWorkOpen=!sampleValid(exam);zoom=100;history.replaceState(null,'','#van-phong');render(true);return}
+ if(action==='sample'){exam=readSampleDraft();answerTab=false;sampleWorkOpen=!sampleValid(exam);zoom=100;history.replaceState(null,'','#van-phong');navigate();return}
+ if(action==='openEngMode'){
+  if(v==='outline'){templateMode(true,lastMidGrade(),false,true);history.replaceState(null,'','#tao-de');navigate();openOutline();return}
+  templateMode(true,lastMidGrade(),false,v==='scoped');
+  history.replaceState(null,'',midHash(exam.g));navigate();return;
+ }
+ if(action==='openSubjectOffice'){
+  exam=readSampleDraft();
+  const sub=String(v||'TOÁN HỌC').trim();
+  exam.subject=sub;
+  if(exam.sample){
+   exam.sample.docMode=false;
+   const L=sampleLayout(exam),isEn=isEnglishSubject(sub);
+   L.qPrefix=isEn?'Question':'Câu';L.endMark=isEn?'— THE END —':'— HẾT —';
+   exam.sample.layout=L;
+  }
+  sampleOfficeMode='mix';sampleInspTab=0;sampleWorkOpen=!sampleValid(exam);answerTab=false;zoom=100;
+  history.replaceState(null,'','#van-phong');navigate();
+  notify('Đã mở Văn phòng A4 cho môn '+sub+'.');
+  return;
+ }
  let i=Number(v);
  if(isMid()&&midHandle(action,i,v))return;
  switch(action){

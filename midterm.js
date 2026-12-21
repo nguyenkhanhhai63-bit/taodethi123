@@ -33,6 +33,7 @@ function setupTemplate(){
  const on=isMid();
  syncTemplateSelect();
  const empty=exam.sample?!sampleValid(exam):exam.byUnit&&!exam.units.length;
+ const isDoc=!!exam.sample?.docMode;
  $('#unitBoard').hidden=true;
  $('#unitBoard').innerHTML='';
  $('#preview').classList.remove('scope-open');
@@ -40,27 +41,36 @@ function setupTemplate(){
  $('.generate').disabled=false;
  if(exam.sample)sampleEmptyView(exam);
  else if(exam.byUnit)unitScopeView(exam);
- $('.generate').innerHTML=icon('sparkles')+(exam.sample?(empty?'Phân tích & Tạo đề ngay':'Tạo đề mới (Đảo mã)'):(empty?'Tạo đề giữa kỳ':'Tạo đề mới'));
+ if($('#officeModes'))$('#officeModes').hidden=!exam.sample;
+ if($('#engModes'))$('#engModes').hidden=!!exam.sample;
+ if(exam.sample)$$('[data-omode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.omode===sampleOfficeMode)));
+ $('.generate').innerHTML=icon(isDoc?'download':'sparkles')+(exam.sample?(empty?'Phân tích & Trình bày A4':(isDoc?'Tải Word chuẩn A4 (.docx)':'Tạo đề mới (Đảo mã)')):(empty?'Tạo đề giữa kỳ':'Tạo đề mới'));
  $('#setup').classList.toggle('mid-controls',on);
  $('#paper').classList.toggle('mid-paper',on);
  $('#exportList').classList.toggle('mid-exports',on);
- $('#builder h1').textContent=exam.sample?(exam.subject?'Văn phòng · '+exam.subject:'Văn phòng · Đa môn'):on?'Tiếng Anh '+exam.g+' · Giữa kỳ II':'Tiếng Anh '+exam.g+' · Đề tùy chỉnh';
- if($('#setupTitle'))$('#setupTitle').textContent=exam.sample?'Văn phòng & Đảo đề':'Cấu hình Tiếng Anh';
+ $('#builder h1').textContent=exam.sample?(isDoc?'Văn bản hành chính · A4':(exam.subject?'Văn phòng A4 · '+exam.subject:'Văn phòng A4 · Đa môn')):on?'Tiếng Anh '+exam.g+' · Giữa kỳ II':'Tiếng Anh '+exam.g+' · Đề tùy chỉnh';
+ if($('#setupTitle'))$('#setupTitle').textContent=exam.sample?'Điều khiển Văn phòng':'Cấu hình Tiếng Anh';
  if($('#shareOfficeBtn'))$('#shareOfficeBtn').hidden=!exam.sample;
+ if($('#examTabBtn span'))$('#examTabBtn span').textContent=isDoc?'Văn bản A4':'Đề thi';
+ if($('#keyTabBtn'))$('#keyTabBtn').hidden=isDoc;
  const badgeEl=$('#docBadge');
  if(badgeEl){
-  badgeEl.hidden=empty||!exam.qs?.length;
-  if(!badgeEl.hidden)badgeEl.textContent=(exam.sample&&exam.subject?exam.subject+' · ':'')+exam.qs.length+' câu · '+exam.mins+' phút · Mã '+exam.code;
+  badgeEl.hidden=empty||(!isDoc&&!exam.qs?.length);
+  if(!badgeEl.hidden)badgeEl.textContent=isDoc?('Văn bản A4 · '+exam.blocks.length+' mục'):((exam.sample&&exam.subject?exam.subject+' · ':'')+exam.qs.length+' câu · '+exam.mins+' phút · Mã '+exam.code);
  }
  if(route()==='builder'){
-  const activeTab=exam.sample?'van-phong':'tao-de';
+  const activeTab=exam.sample?'van-phong':'mon-hoc';
   $$('nav a').forEach(a=>{const active=a.dataset.page===activeTab;a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  }
  $('#exportList [data-do=docx]').hidden=on;
  $('#exportList [data-do=print]').hidden=on;
  $('#exportList label').hidden=on;
  $('#midDownloads').hidden=!on;
- $('#sampleBatchDl').hidden=!(exam.sample&&!empty);
+ if($('#dlStaffBox'))$('#dlStaffBox').hidden=isDoc;
+ if($('#dlGroupStu'))$('#dlGroupStu').textContent=isDoc?'Xuất văn bản A4':'Bản học sinh';
+ if($('#dlStuWord'))$('#dlStuWord').textContent=isDoc?'Tải Word chuẩn A4 (.docx)':'Tải Word học sinh (.docx)';
+ if($('#dlStuPrint'))$('#dlStuPrint').textContent=isDoc?'In / Lưu PDF A4':'In / Lưu PDF học sinh';
+ $('#sampleBatchDl').hidden=!(exam.sample&&!empty&&!isDoc);
  if(on&&!empty)prepareReadings(exam);
 }
 function setControls(set){return `${exam.focus?'<button class="focus-info" data-do="focusInfo" title="Xem trọng tâm ngữ pháp và thang điểm">Trọng tâm đề '+icon('help')+'</button>':'<strong>Cấu trúc đề</strong>'}<button class="pick-set" title="Chọn bộ đề" data-do="pickSet">${set<0?'Đề phối hợp':'Bộ '+(set+1)+' / '+paperPool(exam.g,oldPaper(exam))[0].length} ${icon('down')}</button>`}
@@ -99,7 +109,12 @@ function midPaper(e,key,printing=false){
        case 'head':{
          const schoolTxt=(L?.dept?'<div>'+esc(L.dept)+'</div>':'')+'<b>'+esc(e.school)+'</b>';
          const leftCell=L?.logoData?'<div class="mt-head-logo"><img src="'+L.logoData+'" alt=""><div>'+schoolTxt+'</div></div>':schoolTxt;
-         if(L?.headerStyle==='official'){
+         if(e.sample?.docMode){
+           const topRow=L?.headerStyle==='official'
+            ? '<table><tbody><tr><td>'+leftCell+'</td><td><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><span class="sm-motto">Độc lập - Tự do - Hạnh phúc</span></td></tr></tbody></table>'
+            : (e.school||L?.dept||L?.logoData?'<div class="sm-doc-org">'+leftCell+'</div>':'');
+           body+=para('head mt-head-official',topRow+'<div class="sm-exam-banner sm-doc-banner"><b>'+esc(e.title||'VĂN BẢN HÀNH CHÍNH')+'</b>'+(e.year?'<span><i>'+esc(e.year)+'</i></span>':'')+'</div>',edit('headerEdit',0,'Sửa thông tin đầu trang'));
+         }else if(L?.headerStyle==='official'){
            body+=para('head mt-head-official','<table><tbody><tr><td>'+leftCell+'</td><td><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><span class="sm-motto">Độc lập - Tự do - Hạnh phúc</span></td></tr></tbody></table><div class="sm-exam-banner"><b>'+esc(e.title)+(e.year?' · NĂM HỌC '+esc(e.year):'')+'</b><span><b>MÔN:</b> '+esc(e.subject||'TIẾNG ANH '+e.g)+' &nbsp;·&nbsp; <b>MÃ ĐỀ: '+esc(e.code)+'</b> &nbsp;·&nbsp; <i>Thời gian: '+e.mins+' phút</i></span></div>',edit('headerEdit',0,'Chỉnh sửa thông tin đề'));
          }else{
            body+=para('head','<table><tbody><tr><td>'+leftCell+'</td><td><b>'+esc(e.title)+'<br>NĂM HỌC '+esc(e.year)+'</b></td></tr><tr><td>Đề kiểm tra có '+Math.max(1,studentPageCount)+' trang</td><td><b>MÔN:</b> '+esc(e.sample&&e.subject?e.subject:'TIẾNG ANH '+e.g)+' &nbsp; <b>MÃ ĐỀ: '+esc(e.code)+'</b><br><i>Thời gian: '+e.mins+' phút (không kể thời gian giao đề)</i></td></tr></tbody></table>',edit('headerEdit',0,'Chỉnh sửa thông tin đề'));
@@ -249,7 +264,7 @@ function remixMid(onlyOrder){
 }
 function midPrint(key){
  $('#printout').innerHTML=midPaper(exam,key,true);
- const old=document.title;document.title=exam.sample?('De-mau-'+exam.code+(key?'-Giao-vien':'-Hoc-sinh')):'E'+exam.g+'-Giua-Ky-II-'+exam.code+(key?'-Giao-vien':'-Hoc-sinh');window.print();document.title=old;
+ const old=document.title;document.title=exam.sample?.docMode?('Van-ban-A4'):exam.sample?('De-mau-'+exam.code+(key?'-Giao-vien':'-Hoc-sinh')):'E'+exam.g+'-Giua-Ky-II-'+exam.code+(key?'-Giao-vien':'-Hoc-sinh');window.print();document.title=old;
 }
 function midHelp(){
  modal('Mẫu giữa kỳ II lớp '+exam.g,'<ol class="guide"><li>Chọn THCS (lớp 6–9) hoặc THPT (lớp 10–12). Mỗi lớp có sáu bộ bài và bản nháp riêng trên trình duyệt này.</li><li>Chọn phần bên trái để đến bài đọc, câu hỏi hoặc đoạn văn. Bấm vào nội dung trên đề để chỉnh sửa.</li><li>'+(exam.focus?'Đề gồm 10 câu ngữ pháp, 16 câu đọc hiểu, 2 câu sắp xếp và bài viết về lợi ích của một phát minh. Độ dài ':'Đề gồm 24 câu trắc nghiệm, 4 câu viết lại và 1 bài viết ')+writingSize(exam.g)+' từ. Có thể ẩn nhãn nhận biết (NB), thông hiểu (TH), vận dụng (VD).</li><li><b>Tạo đề mới</b> ưu tiên nội dung chưa dùng trong lượt hiện tại. Sau khi hết sáu bộ, hệ thống phối lại các phần theo thứ tự mới. Dùng nút đổi cạnh từng phần để xem và chọn bài khác. Muốn giữ nguyên nội dung, dùng <b>Đảo đáp án, giữ câu hỏi</b>. Cả hai thao tác đều tạo mã đề mới.</li><li>Chọn <b>Đáp án</b> để xem đáp án tô vàng. Trang cuối có gợi ý chấm và bài viết mẫu.</li><li>Khi xuất, chọn đúng bản học sinh hoặc giáo viên. Kiểm tra phân trang sau khi sửa nội dung dài.</li></ol>',null,null,'',true)
@@ -298,7 +313,8 @@ function bindMid(){
    history.replaceState(null,'',midHash(exam.g));render(true);
  }
  $('#templateSelect').onchange=ev=>switchMode(ev.target.value);
- $$('.mode-pills [data-mode]').forEach(btn=>btn.onclick=()=>switchMode(btn.dataset.mode));
+ $$('#engModes [data-mode]').forEach(btn=>btn.onclick=()=>switchMode(btn.dataset.mode));
+ $$('#officeModes [data-omode]').forEach(btn=>btn.onclick=()=>setSampleOfficeMode(btn.dataset.omode));
  document.addEventListener('change',ev=>{if(ev.target.id==='midLevels'){exam.levels=ev.target.checked;render()}});
  if(location.hash==='#van-phong'||location.hash==='#de-mau'||(!location.hash&&get('lastMode','sample')==='sample')){exam=readSampleDraft();answerTab=false;zoom=100}
  else if(linkedGrade()||get('lastMode','sample')==='mid'||!exam)templateMode(true,linkedGrade()||lastMidGrade())

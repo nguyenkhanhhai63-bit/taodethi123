@@ -1,6 +1,7 @@
-/* Sample exam import, inline workbench, shuffling (answers & questions), preview, and batch Word export (Zero-Modal v2.2). */
+/* Office A4 studio, document formatter, multi-subject exam mixer & inline workbench (v3.0). */
 const sampleDraftKey = 'sampleDraft';
 let sampleInspTab = 0;
+let sampleOfficeMode = 'mix'; // 'mix' | 'doc' | 'tools'
 let sampleWorkOpen = false;
 let sampleWorkRaw = '';
 let sampleWorkKeys = '';
@@ -28,6 +29,7 @@ const sampleDirectiveRe = /^(?:Read\s+the\s+following|Choose\s+(?:the\s+|A,\s*B)
 const sampleHeaderNoiseRe = /^(?:SỞ\s+GIÁO\s+DỤC|PHÒNG\s+GIÁO\s+DỤC|TRƯỜNG\s+|ĐỀ\s+(?:KIỂM\s+TRA|THI|KHẢO\s+SÁT)|NĂM\s+HỌC|MÔN\s*[:.]|MÃ\s+ĐỀ|THỜI\s+GIAN|Đề\s+(?:kiểm\s+tra|thi)\s+có\s+\d|Họ\s+và\s+tên|Lớp\s*[:.]|SBD|Số\s+báo\s+danh|HƯỚNG\s+DẪN|CỘNG\s+HÒA\s+XÃ\s+HỘI|Độc\s+lập\s*-\s*Tự\s+do|---+$|==+$)/i;
 
 function sampleScope(e) {
+ if (e.sample?.docMode) return 'Văn bản A4 · ' + (e.sample.fileName ? e.sample.fileName.replace(/\.[^.]+$/, '') : 'Hành chính');
  const name = e.sample?.fileName ? e.sample.fileName.replace(/\.[^.]+$/, '') : 'Đề mẫu';
  const applied = e.sample?.applied || e.sample?.options;
  const flags = [];
@@ -37,6 +39,7 @@ function sampleScope(e) {
 }
 
 function sampleAutoName(e) {
+ if (e.sample?.docMode) return (e.title || 'Văn bản hành chính A4') + (e.year ? ' · ' + e.year : '');
  const base = e.sample?.fileName ? e.sample.fileName.replace(/\.[^.]+$/, '') : 'Đề mẫu';
  return (e.title || 'ĐỀ KIỂM TRA') + ' · ' + base + ' · Mã ' + e.code;
 }
@@ -103,7 +106,7 @@ function blankSample(g = 10, subject = 'TOÁN HỌC') {
 }
 
 function sampleValid(e) {
- return !!(e?.sample && Array.isArray(e.blocks) && e.blocks.length > 0 && Array.isArray(e.qs) && e.qs.length > 0);
+ return !!(e?.sample && Array.isArray(e.blocks) && e.blocks.length > 0 && ((Array.isArray(e.qs) && e.qs.length > 0) || e.blocks.some(b => b.text || b.heading || b.title)));
 }
 
 function readSampleDraft() {
@@ -376,6 +379,27 @@ function sampleParse(text, manualKeys = '') {
  }));
 
  return { meta, sections: cleanSections };
+}
+
+function sampleDemoOfficeDoc() {
+ return `SỞ GIÁO DỤC VÀ ĐÀO TẠO
+TRƯỜNG THPT CHU VĂN AN
+THÔNG BÁO KẾ HOẠCH TỔ CHỨC HỘI NGHỊ TỔNG KẾT NĂM HỌC
+Số: 28/TB-THPT · Ngày 15 tháng 05 năm 2027
+
+I. MỤC ĐÍCH – YÊU CẦU
+Tổng kết, đánh giá toàn diện kết quả thực hiện nhiệm vụ năm học 2026–2027 của các tổ chuyên môn, bộ phận văn phòng và đề ra phương hướng trọng tâm cho năm học mới.
+Tổ chức hội nghị trang trọng, thiết thực, tiết kiệm và đúng tiến độ; các tổ chuyên môn chuẩn bị đầy đủ báo cáo số liệu trước ngày họp.
+
+II. THỜI GIAN, ĐỊA ĐIỂM VÀ THÀNH PHẦN
+Thời gian: 08 giờ 00 phút, Thứ Sáu ngày 28/05/2027.
+Địa điểm: Hội trường lớn tầng 2 – Khu Hiệu bộ.
+Thành phần tham dự: Ban Giám hiệu, Tổ trưởng các tổ chuyên môn, đại diện Công đoàn và toàn thể cán bộ, giáo viên, nhân viên nhà trường.
+
+III. TỔ CHỨC THỰC HIỆN
+1. Văn phòng nhà trường chịu trách nhiệm chuẩn bị hội trường, tài liệu in ấn khổ A4, danh sách đại biểu và công tác hậu cần.
+2. Các tổ chuyên môn gửi báo cáo tổng kết và đề xuất thi đua về bộ phận Văn thư chậm nhất vào 16h30 ngày 24/05/2027.
+3. Đề nghị toàn thể cán bộ, giáo viên và nhân viên sắp xếp công việc tham dự đầy đủ, đúng giờ.`;
 }
 
 function sampleDemoVietnamese() {
@@ -685,15 +709,17 @@ function samplePages(e, key) {
  }
 
  add('head');
- if (L.studentInfo === 'sbd') {
-  add('ident', 'Họ và tên: ........................................   SBD: ...............   Phòng: ......   Lớp: ..........');
-  left -= 2;
- } else if (L.studentInfo !== 'none') {
-  add('ident', 'Họ và tên: .....................................................................   Lớp: ...................');
-  left -= 2;
- }
- if (L.scoreBox) {
-  add('scorebox');
+ if (!e.sample?.docMode) {
+  if (L.studentInfo === 'sbd') {
+   add('ident', 'Họ và tên: ........................................   SBD: ...............   Phòng: ......   Lớp: ..........');
+   left -= 2;
+  } else if (L.studentInfo !== 'none') {
+   add('ident', 'Họ và tên: .....................................................................   Lớp: ...................');
+   left -= 2;
+  }
+  if (L.scoreBox) {
+   add('scorebox');
+  }
  }
 
  e.blocks.forEach((b, p) => {
@@ -763,6 +789,62 @@ function samplePages(e, key) {
  return pages;
 }
 
+function setSampleOfficeMode(mode) {
+ if (!['mix', 'doc', 'tools'].includes(mode)) return;
+ sampleOfficeMode = mode;
+ if (mode === 'mix') {
+  sampleInspTab = 0;
+  sampleWorkWordOnly = false;
+ } else if (mode === 'doc') {
+  sampleInspTab = 1;
+  sampleWorkWordOnly = true;
+ } else if (mode === 'tools') {
+  sampleInspTab = 2;
+ }
+ render();
+}
+
+function sampleParseOfficeDoc(raw) {
+ const s = sampleCleanText(raw);
+ const rawLines = s.split('\n').map(x => x.trim()).filter(Boolean);
+ let dept = '', school = '', title = '', subRef = '';
+ const bodyLines = [];
+ let headerDone = false;
+
+ for (let idx = 0; idx < rawLines.length; idx++) {
+  const line = rawLines[idx];
+  if (!headerDone && idx < 6) {
+   if (/^(?:SỞ|PHÒNG|BỘ|ỦY\s+BAN|UBND|CÔNG\s+TY|TỔNG\s+CÔNG\s+TY)\s+/i.test(line) && !dept) { dept = line; continue; }
+   if (/^(?:TRƯỜNG|BAN|TRUNG\s+TÂM|VĂN\s+PHÒNG|CHI\s+NHÁNH|CƠ\s+QUAN)\s+/i.test(line) && !school) { school = line; continue; }
+   if (/^(?:THÔNG\s+BÁO|KẾ\s+HOẠCH|BIÊN\s+BẢN|BÁO\s+CÁO|CÔNG\s+VĂN|QUYẾT\s+ĐỊNH|TỜ\s+TRÌNH|HƯỚNG\s+DẪN|QUY\s+ĐỊNH|NỘI\s+QUY)/i.test(line) && !title) { title = line; continue; }
+   if (/^(?:Số\s*[:.]|Ngày\s+\d|V\/v\s*[:.]|Kính\s+gửi)/i.test(line) && !subRef) { subRef = line; headerDone = true; continue; }
+   if (/^[IVX]{1,4}\.\s+/.test(line)) { headerDone = true; }
+  }
+  headerDone = true;
+  bodyLines.push(line);
+ }
+
+ const sections = [];
+ let cur = null;
+ for (const line of bodyLines) {
+  const isHeading = /^(?:[IVX]{1,4}\.\s+\S|PHẦN\s+[A-Z0-9IVX]+|CHƯƠNG\s+[A-Z0-9IVX]+|ĐIỀU\s+\d+)/i.test(line) && line.length < 110;
+  if (isHeading) {
+   cur = { id: uid(), heading: line, dir: '', title: '', passage: '', cloze: false, lockOrder: true, items: [] };
+   sections.push(cur);
+  } else {
+   if (!cur) {
+    cur = { id: uid(), heading: '', dir: '', title: '', passage: '', cloze: false, lockOrder: true, items: [] };
+    sections.push(cur);
+   }
+   cur.passage = cur.passage ? cur.passage + '\n' + line : line;
+  }
+ }
+ if (!sections.length && rawLines.length) {
+  sections.push({ id: uid(), heading: '', dir: '', title: '', passage: rawLines.join('\n'), cloze: false, lockOrder: true, items: [] });
+ }
+ return { meta: { dept, school, title: title || 'VĂN BẢN HÀNH CHÍNH', year: subRef }, sections };
+}
+
 function sampleEmptyView(e) {
  const has = sampleValid(e);
  const actions = $('[data-do=save]').parentElement;
@@ -771,42 +853,55 @@ function sampleEmptyView(e) {
 
 function sampleFields(e) {
  const has = sampleValid(e);
+ const isDoc = !!e.sample?.docMode;
  const opts = e.sample?.options || { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true };
  const curSub = e.subject || 'TOÁN HỌC';
  const isCustomSub = sampleCustomSubOpen || !sampleSubjects.includes(curSub);
 
  const tabsHtml = `
   <div class="sm-insp-tabs" role="tablist">
-   <button type="button" data-do="smTab" data-v="0" aria-selected="${sampleInspTab === 0}">Đề &amp; Đảo</button>
+   <button type="button" data-do="smTab" data-v="0" aria-selected="${sampleInspTab === 0}">${isDoc ? 'Văn bản' : 'Đề &amp; Đảo'}</button>
    <button type="button" data-do="smTab" data-v="1" aria-selected="${sampleInspTab === 1}">Trang in</button>
    <button type="button" data-do="smTab" data-v="2" aria-selected="${sampleInspTab === 2}">Công cụ</button>
   </div>`;
 
  const subOptions = sampleSubjects.map(s =>
   '<option value="' + esc(s) + '"' + (!isCustomSub && s === curSub ? ' selected' : '') + '>' + esc(s) + '</option>'
- ).join('') + '<option value="__custom__"' + (isCustomSub ? ' selected' : '') + '>Môn khác (Tự nhập)…</option>';
+ ).join('') + '<option value="__custom__"' + (isCustomSub ? ' selected' : '') + '>Môn / Nhóm khác (Tự nhập)…</option>';
+
+ const docTypeToggle = has ? `
+  <div class="sm-doc-switch">
+   <button type="button" data-do="setDocMode" data-v="0" aria-pressed="${!isDoc}">Đề kiểm tra</button>
+   <button type="button" data-do="setDocMode" data-v="1" aria-pressed="${isDoc}">Văn bản hành chính</button>
+  </div>` : '';
 
  const headerInputsHtml = `
   <details class="sm-acc" open>
-   <summary>Thông tin đầu đề (Sửa trực tiếp)</summary>
+   <summary>Thông tin đầu trang (Sửa trực tiếp)</summary>
    <div class="sm-acc-body">
-    <label class="sm-in-lbl">Môn học / Tài liệu
-     <select id="smSubSelect" class="control">${subOptions}</select>
-    </label>
-    ${isCustomSub ? '<label class="sm-in-lbl">Tên môn tùy chỉnh<input class="control" id="smHeadSubCustom" value="' + esc(curSub) + '" maxlength="60" placeholder="VD: TOÁN 12, KHTN 8, ĐỀ ÔN TẬP…"></label>' : ''}
-    <label class="sm-in-lbl">Tên trường / Đơn vị<input class="control" id="smHeadSchool" value="${esc(e.school || '')}" maxlength="100" placeholder="Nhập tên trường…"></label>
-    <label class="sm-in-lbl">Tiêu đề đề thi<input class="control" id="smHeadTitle" value="${esc(e.title || '')}" maxlength="120" placeholder="ĐỀ KIỂM TRA…"></label>
-    <div class="sm-mini-grid">
-     <label class="sm-in-lbl">Năm học<input class="control" id="smHeadYear" value="${esc(e.year || '')}" maxlength="20" placeholder="2026-2027"></label>
-     <label class="sm-in-lbl">Mã đề<input class="control" id="smHeadCode" value="${esc(e.code || '101')}" maxlength="8"></label>
-    </div>
-    <label class="sm-in-lbl">Thời gian làm bài (phút)<input class="control" id="smHeadMins" type="number" min="1" max="240" value="${e.mins || 45}"></label>
+    ${!isDoc ? `
+     <label class="sm-in-lbl">Môn học / Lĩnh vực
+      <select id="smSubSelect" class="control">${subOptions}</select>
+     </label>
+     ${isCustomSub ? '<label class="sm-in-lbl">Tên môn tùy chỉnh<input class="control" id="smHeadSubCustom" value="' + esc(curSub) + '" maxlength="60" placeholder="VD: TOÁN 12, KHTN 8, PHIẾU KHẢO SÁT…"></label>' : ''}
+    ` : ''}
+    <label class="sm-in-lbl">Tên cơ quan / Trường học<input class="control" id="smHeadSchool" value="${esc(e.school || '')}" maxlength="100" placeholder="Nhập tên cơ quan hoặc trường…"></label>
+    <label class="sm-in-lbl">${isDoc ? 'Tiêu đề văn bản' : 'Tiêu đề đề thi'}<input class="control" id="smHeadTitle" value="${esc(e.title || '')}" maxlength="140" placeholder="${isDoc ? 'THÔNG BÁO / KẾ HOẠCH / BÁO CÁO…' : 'ĐỀ KIỂM TRA…'}"></label>
+    ${isDoc ? `
+     <label class="sm-in-lbl">Số ký hiệu / Ngày tháng (dòng phụ)<input class="control" id="smHeadYear" value="${esc(e.year || '')}" maxlength="90" placeholder="VD: Số 28/TB · Ngày 15/05/2027"></label>
+    ` : `
+     <div class="sm-mini-grid">
+      <label class="sm-in-lbl">Năm học<input class="control" id="smHeadYear" value="${esc(e.year || '')}" maxlength="20" placeholder="2026-2027"></label>
+      <label class="sm-in-lbl">Mã đề<input class="control" id="smHeadCode" value="${esc(e.code || '101')}" maxlength="8"></label>
+     </div>
+     <label class="sm-in-lbl">Thời gian làm bài (phút)<input class="control" id="smHeadMins" type="number" min="1" max="240" value="${e.mins || 45}"></label>
+    `}
    </div>
   </details>`;
 
- const shuffleBoxHtml = `
+ const shuffleBoxHtml = !isDoc ? `
   <details class="sm-acc" open>
-   <summary>Tùy chọn đảo đề</summary>
+   <summary>Tùy chọn trộn &amp; đảo đề</summary>
    <div class="sm-acc-body">
     <div class="sm-toggles">
      <label class="checkline"><input id="smOptAns" type="checkbox" ${opts.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
@@ -815,41 +910,43 @@ function sampleFields(e) {
     </div>
     ${has ? `<button type="button" class="remix" style="margin-top:9px" data-do="sampleShuffleOnly">${icon('swap')}Đảo đáp án, giữ thứ tự câu</button>` : ''}
    </div>
-  </details>`;
+  </details>` : '';
 
  let pane0 = '';
  if (!has) {
   pane0 = `
    <div class="sm-quick-bar">
-    <button type="button" class="btn sm primary" style="width:100%" data-do="sampleQuickDemoVn">${icon('sparkles')}Thử đề Đa môn (VN)</button>
+    <button type="button" class="btn sm primary" style="width:100%" data-do="sampleQuickDemoOffice">${icon('file')}Thử Văn bản hành chính A4</button>
     <div class="sm-inline-row" style="margin-top:6px">
-     <button type="button" class="btn sm" style="flex:1" data-do="sampleQuickDemo">${icon('book')}Đề Tiếng Anh</button>
-     <button type="button" class="btn sm" style="flex:1" data-do="sampleImportClean">${icon('file')}Word sạch</button>
+     <button type="button" class="btn sm" style="flex:1" data-do="sampleQuickDemoVn">${icon('sparkles')}Đề Đa môn</button>
+     <button type="button" class="btn sm" style="flex:1" data-do="sampleImportClean">${icon('sliders')}Word sạch</button>
     </div>
    </div>
    ${headerInputsHtml}
    ${shuffleBoxHtml}
-   <p class="muted sm-side-note">Mọi tính năng đều hiển thị trực tiếp (không dùng cửa sổ nổi). Tải file hoặc dán đề ở khung bên phải để bắt đầu ngay.</p>`;
+   <p class="muted sm-side-note">Hỗ trợ mọi loại văn bản hành chính A4 và đề thi mọi môn học. Tải file hoặc dán nội dung ở khung bên phải để bắt đầu ngay.</p>`;
  } else {
   const mcCount = e.qs.filter(q => q.choices.length).length;
   const openCount = e.qs.length - mcCount;
   const sections = e.blocks.map((b, i) => {
-   const range = b.items.length > 1 ? b.items[0].n + '–' + b.items.at(-1).n : b.items.length ? 'Câu ' + b.items[0].n : '';
-   const name = b.title || b.heading || (b.cloze ? 'Bài điền từ' : b.text ? 'Đọc hiểu' : 'Phần ' + (i + 1));
+   const range = b.items.length > 1 ? b.items[0].n + '–' + b.items.at(-1).n : b.items.length ? 'Câu ' + b.items[0].n : 'Mục ' + (i + 1);
+   const name = b.title || b.heading || (b.cloze ? 'Bài điền từ' : b.text ? b.text.slice(0, 32) + '…' : 'Mục ' + (i + 1));
    return '<div class="section-entry"><button class="section-jump" data-do="jump" data-v="' + i + '" title="' + esc(name) + '"><span>' + esc(name) + '</span><small>' + esc(range) + '</small></button></div>';
   }).join('');
   pane0 = `
    <button class="dc-current" style="margin-top:0;margin-bottom:10px" data-do="sampleWorkTab">
-    <span>${icon('pen')}${esc(e.sample.fileName || 'Đề mẫu đã nhập')}</span>
-    <strong>${e.qs.length} câu (${mcCount} TN${openCount ? ' · ' + openCount + ' TL' : ''})</strong>
-    <small>Mở vùng Nhập thêm file / Sửa câu trực tiếp</small>
+    <span>${icon('pen')}${esc(e.sample.fileName || (isDoc ? 'Văn bản A4' : 'Tài liệu đã nhập'))}</span>
+    <strong>${isDoc ? (e.blocks.length + ' mục nội dung · Văn bản A4') : (e.qs.length + ' câu (' + mcCount + ' TN' + (openCount ? ' · ' + openCount + ' TL' : '') + ')')}</strong>
+    <small>Mở vùng Nhập thêm file / Chỉnh sửa trực tiếp</small>
    </button>
+   ${docTypeToggle}
    ${headerInputsHtml}
    ${shuffleBoxHtml}
    <details class="sm-acc" open>
-    <summary>Các phần trong đề (${e.blocks.length})</summary>
+    <summary>${isDoc ? 'Mục lục văn bản' : 'Các phần trong đề'} (${e.blocks.length})</summary>
     <div class="sm-acc-body">
      <div class="section-list">${sections}</div>
+     ${isDoc ? '<button type="button" class="btn sm" style="width:100%;margin-top:8px" data-do="addDocSection">' + icon('plus') + 'Thêm mục mới</button>' : ''}
     </div>
    </details>`;
  }
@@ -879,18 +976,48 @@ function buildFromSampleWorkbench() {
  if (rawEl) sampleWorkRaw = rawEl.value;
  if (keysEl) sampleWorkKeys = keysEl.value;
  if (!sampleWorkRaw.trim()) {
-  notify('Hãy chọn tệp, dán nội dung đề hoặc bấm “Thử đề Đa môn (VN)”.');
+  notify('Hãy chọn tệp, dán nội dung văn bản / đề mẫu hoặc bấm nút dùng thử.');
   rawEl?.focus();
   return;
  }
  try {
   const parsed = sampleParse(sampleWorkRaw, sampleWorkKeys);
   const count = parsed.sections.reduce((a, s) => a + s.items.length, 0);
-  if (!count) {
-   return notify('Chưa nhận diện được câu hỏi nào. Kiểm tra đánh số câu (1., Câu 1:, Question 1:) và lựa chọn A, B, C, D.');
+  const preferDoc = sampleOfficeMode === 'doc' && !count;
+
+  // If no numbered questions were found, treat cleanly as an Office A4 Document!
+  if (!count || preferDoc) {
+   const docParsed = sampleParseOfficeDoc(sampleWorkRaw);
+   const docPreset = builtInOfficePresets.find(p => p.id === 'officeDoc')?.layout || defaultSampleLayout();
+   const L = { ...defaultSampleLayout(), ...clone(docPreset), ...(docParsed.meta.dept ? { dept: docParsed.meta.dept } : {}), presetId: 'officeDoc' };
+   const srcCfg = {
+    school: docParsed.meta.school || exam.school || profile.school || 'CƠ QUAN / ĐƠN VỊ',
+    title: docParsed.meta.title || 'VĂN BẢN HÀNH CHÍNH',
+    year: docParsed.meta.year || '',
+    subject: 'VĂN BẢN HÀNH CHÍNH',
+    g: exam.g || 10,
+    mins: 45,
+    code: '001',
+    fileName: sampleWorkFiles[0] || 'Van-ban-A4',
+    options: { shuffleAnswers: false, shuffleQuestions: false, keepFixedChoices: true },
+    layout: L,
+    sections: docParsed.sections
+   };
+   exam = sampleBuildExam(srcCfg, null, null, '001');
+   exam.sample.docMode = true;
+   sampleOfficeMode = 'doc';
+   sampleWorkOpen = false;
+   sampleWorkFocusQ = -1;
+   sampleWorkFocusSec = -1;
+   answerTab = false;
+   zoom = 100;
+   render(true);
+   notify('Đã trình bày thành Văn bản chuẩn A4 (' + exam.blocks.length + ' mục).');
+   return;
   }
+
   const m = parsed.meta;
-  const hadExam = sampleValid(exam);
+  const hadExam = sampleValid(exam) && !exam.sample?.docMode;
   const subject = m.subject || exam.subject || 'TOÁN HỌC';
   const isEn = isEnglishSubject(subject);
   const baseLayout = sampleLayout(exam);
@@ -917,15 +1044,16 @@ function buildFromSampleWorkbench() {
    sections: parsed.sections
   };
   exam = sampleBuildExam(srcCfg, hadExam ? exam : null, null, nextCode);
+  exam.sample.docMode = false;
   sampleWorkOpen = false;
   sampleWorkFocusQ = -1;
   sampleWorkFocusSec = -1;
   answerTab = false;
   zoom = 100;
   render(true);
-  notify('Đã tạo đề hoàn chỉnh (' + exam.qs.length + ' câu · Mã đề ' + exam.code + ').');
+  notify('Đã tạo tài liệu hoàn chỉnh (' + exam.qs.length + ' câu · Mã đề ' + exam.code + ').');
  } catch (err) {
-  notify(err.message || 'Không phân tích được nội dung đề.');
+  notify(err.message || 'Không phân tích được nội dung tệp.');
  }
 }
 
@@ -941,13 +1069,14 @@ function renderSampleWork() {
  const guideHtml = sampleWorkGuideOpen ? `
   <div class="sm-work-guide">
    <div class="sm-wg-head">
-    <b>Hướng dẫn sử dụng nhanh · Văn phòng &amp; Đa môn (v2.2)</b>
+    <b>Hướng dẫn sử dụng nhanh · EduOffice Văn phòng A4 (v3.0)</b>
     <button type="button" class="ico" data-do="closeGuide" aria-label="Đóng hướng dẫn">${icon('close')}</button>
    </div>
    <ol class="guide">
-    <li>Chọn 1 hoặc nhiều tệp (.docx, .doc, .pdf, ảnh OCR, .txt) hoặc dán trực tiếp đề vào khung bên dưới, rồi bấm <b>Phân tích &amp; Tạo đề ngay</b>.</li>
-    <li>Toàn bộ tùy chọn <b>Đề &amp; Đảo</b>, <b>Trang in</b> (số trang, đường kẻ, logo, Quốc hiệu, khung điểm, chữ ký, 2 cột, phiếu tô) và <b>Công cụ</b> (Tìm &amp; thay thế, chia điểm, ZIP nhiều mã, lọc trùng, tách đề, sao lưu JSON) đều hiện sẵn bên cột trái — chỉnh là thấy ngay trên giấy A4.</li>
-    <li>Bấm tab <b>Nhập &amp; Sửa đề</b> (hoặc bấm trực tiếp vào bất kỳ câu hỏi / đoạn văn nào trên tờ A4) để đổi đáp án đúng, sửa câu hỏi hoặc nhập thêm file.</li>
+    <li>Chọn 1 hoặc nhiều tệp (.docx, .doc, .pdf, ảnh chụp OCR, .txt) hoặc dán trực tiếp <b>văn bản hành chính</b> hay <b>đề kiểm tra bất kỳ môn nào</b> rồi bấm <b>Phân tích &amp; Trình bày A4</b>.</li>
+    <li>Hệ thống tự nhận dạng: nếu là văn bản thường (Thông báo, Kế hoạch, Biên bản, Công văn…) sẽ dựng ngay mẫu hành chính A4; nếu có câu hỏi sẽ mở đầy đủ bộ công cụ trộn mã đề.</li>
+    <li>Mọi tùy chọn <b>Trang in</b> (số trang, đường kẻ, Quốc hiệu, logo, chữ ký, khung viền, chữ chìm, 2 cột) và <b>Công cụ</b> (Tìm &amp; thay thế, chuẩn hóa, ZIP nhiều mã, lọc trùng, tách đề, sao lưu JSON) đều hiển thị trực tiếp bên cột trái.</li>
+    <li>Cần ngân hàng câu hỏi chuyên sâu theo môn? Mở mục <b>Kho môn học</b> trên thanh trên cùng (hiện đã có Tiếng Anh 6–12, các môn khác sẽ bổ sung theo lộ trình).</li>
    </ol>
   </div>` : '';
 
@@ -955,35 +1084,35 @@ function renderSampleWork() {
   <details class="sm-work-card" id="smImportAcc" ${!has || sampleWorkWordOnly ? 'open' : ''}>
    <summary class="sm-wc-sum">
     <div>
-     <b>${icon('folder')}Nhập / Gộp file đề mẫu (Word, PDF, Ảnh OCR, TXT)</b>
-     <small>${has ? 'Đang có ' + exam.qs.length + ' câu · Bấm để mở rộng nhập đề mới hoặc gộp thêm file' : 'Dùng cho mọi môn: Toán, Lý, Hóa, Sinh, Văn, Sử, Địa, Tin học, Tiếng Anh, KHTN…'}</small>
+     <b>${icon('folder')}Nhập / Chuyển đổi &amp; Gộp tài liệu (Word, PDF, Ảnh OCR, TXT)</b>
+     <small>${has ? (exam.sample.docMode ? 'Đang mở Văn bản A4 (' + exam.blocks.length + ' mục)' : 'Đang mở đề ' + exam.qs.length + ' câu') + ' · Bấm để mở rộng nhập hoặc gộp thêm file' : 'Hỗ trợ Văn bản hành chính A4 (Thông báo, Kế hoạch, Biên bản…) và Trộn đề mọi môn học'}</small>
     </div>
-    ${!has ? '<span class="pill">Miễn phí · Cục bộ 100%</span>' : ''}
+    ${!has ? '<span class="pill">Xử lý cục bộ · An toàn 100%</span>' : ''}
    </summary>
    <div class="sm-wc-body">
-    ${!has ? `<div class="sm-sub-strip"><span class="label">Chọn nhanh môn học:</span><div class="chiprow" style="margin-top:6px">${subChips}</div></div>` : ''}
+    ${!has && sampleOfficeMode !== 'doc' ? `<div class="sm-sub-strip"><span class="label">Chọn nhanh môn / nhóm tài liệu:</span><div class="chiprow" style="margin-top:6px">${subChips}</div></div>` : ''}
     <div id="smDrop" class="dc-drop">
      <input hidden type="file" id="smFiles" multiple accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt">
      <button type="button" id="smBrowse" class="btn primary">${icon('folder')}Chọn 1 hoặc nhiều tệp</button>
-     <div><b>Kéo thả file đề mẫu vào đây (chọn nhiều file để gộp đề)</b><p>Hỗ trợ Word (.docx, .doc), PDF, ảnh chụp OCR, TXT · Tối đa 25 MB/tệp · Tự nhận đáp án tô vàng, gạch chân, chữ đỏ, dấu *</p></div>
+     <div><b>Kéo thả file Word, PDF, ảnh chụp hoặc TXT vào đây</b><p>Hỗ trợ chuyển đổi sang A4 sạch, gộp nhiều tệp, trích xuất OCR từ ảnh &amp; tự nhận đáp án đánh dấu</p></div>
     </div>
     <p class="dc-status" id="smProgress" role="status">${esc(sampleWorkFiles.join(' · '))}</p>
     <div class="dc-row">
-     <label for="smRaw">Nội dung đề / văn bản gốc</label>
+     <label for="smRaw">Nội dung văn bản / đề mẫu</label>
      <button type="button" id="smClean" class="subtle">Chuẩn hóa văn bản</button>
-     <button type="button" id="smExampleVn" class="subtle">Nạp ví dụ Đa môn (VN)</button>
-     <button type="button" id="smExample" class="subtle">Nạp ví dụ Tiếng Anh</button>
+     <button type="button" id="smExampleOffice" class="subtle">Nạp mẫu Văn bản A4</button>
+     <button type="button" id="smExampleVn" class="subtle">Nạp mẫu Đề Đa môn</button>
      <button type="button" id="smClear" class="subtle">Xóa ô nhập</button>
     </div>
-    <textarea id="smRaw" class="control" rows="${has ? 6 : 9}" maxlength="550000" spellcheck="false" placeholder="Tải file ở trên hoặc dán trực tiếp toàn bộ đề thi mẫu vào đây…&#10;Câu 1: Đơn vị đo cường độ dòng điện trong hệ SI là gì?&#10;A. Vôn (V)   *B. Ampe (A)   C. Ôm (Ω)   D. Oát (W)">${esc(sampleWorkRaw)}</textarea>
-    <label class="sm-in-lbl" style="margin-top:8px">Bảng đáp án bổ sung (nếu đáp án nằm tách riêng ngoài đề)
+    <textarea id="smRaw" class="control" rows="${has ? 6 : 9}" maxlength="550000" spellcheck="false" placeholder="Tải file ở trên hoặc dán trực tiếp văn bản hành chính (Thông báo, Kế hoạch, Báo cáo…) hoặc đề kiểm tra bất kỳ môn nào vào đây…">${esc(sampleWorkRaw)}</textarea>
+    ${sampleOfficeMode !== 'doc' ? `<label class="sm-in-lbl" style="margin-top:8px">Bảng đáp án bổ sung (nếu là đề trắc nghiệm có đáp án tách riêng)
      <input class="control" id="smKeys" placeholder="VD: 1.B   2.C   3.A   4.D" value="${esc(sampleWorkKeys)}" maxlength="5000">
-    </label>
+    </label>` : ''}
     <div class="sm-import-foot">
-     <label class="checkline"><input type="checkbox" id="smWorkWordOnly" ${sampleWorkWordOnly ? 'checked' : ''}>Chỉ chuyển Word A4 sạch (giữ nguyên thứ tự gốc, không đảo)</label>
+     <label class="checkline"><input type="checkbox" id="smWorkWordOnly" ${sampleWorkWordOnly ? 'checked' : ''}>Giữ nguyên nội dung gốc (chỉ chuẩn hóa &amp; trình bày Word A4, không đảo)</label>
      <div class="flex" style="gap:8px;flex-wrap:wrap">
-      ${!has ? `<button type="button" class="btn" data-do="sampleQuickDemoVn">${icon('sparkles')}Mở ngay đề Đa môn (VN)</button><button type="button" class="btn" data-do="sampleQuickDemo">${icon('book')}Mở ngay đề Tiếng Anh</button>` : ''}
-      <button type="button" class="btn primary" data-do="sampleBuildNow">${icon('sparkles')}Phân tích &amp; Tạo đề ngay</button>
+      ${!has ? `<button type="button" class="btn" data-do="sampleQuickDemoOffice">${icon('file')}Thử Văn bản hành chính A4</button><button type="button" class="btn" data-do="sampleQuickDemoVn">${icon('sparkles')}Thử Đề Đa môn</button>` : ''}
+      <button type="button" class="btn primary" data-do="sampleBuildNow">${icon('sparkles')}Phân tích &amp; Trình bày A4</button>
      </div>
     </div>
    </div>
@@ -1050,16 +1179,16 @@ function renderSampleWork() {
    <section class="sm-work-card sm-work-editor">
     <div class="sm-we-head">
      <div>
-      <b>Chỉnh sửa trực tiếp câu hỏi &amp; đáp án</b>
-      <div class="muted" id="smWorkSummary">${exam.qs.length} câu · ${mc.length} trắc nghiệm (${withKey} có đáp án${withKey < mc.length ? ', <span class="bad">' + (mc.length - withKey) + ' chưa chọn</span>' : ''})${openCnt ? ' · ' + openCnt + ' tự luận' : ''}</div>
+      <b>${exam.sample.docMode ? 'Chỉnh sửa trực tiếp nội dung văn bản A4' : 'Chỉnh sửa trực tiếp câu hỏi &amp; đáp án'}</b>
+      <div class="muted" id="smWorkSummary">${exam.sample.docMode ? (exam.blocks.length + ' mục văn bản · Chỉnh trực tiếp bên dưới') : (exam.qs.length + ' câu · ' + mc.length + ' trắc nghiệm (' + withKey + ' có đáp án' + (withKey < mc.length ? ', <span class="bad">' + (mc.length - withKey) + ' chưa chọn</span>' : '') + ')' + (openCnt ? ' · ' + openCnt + ' tự luận' : ''))}</div>
      </div>
      <div class="flex" style="gap:8px">
-      <button type="button" class="btn sm" data-do="key">${icon('key')}Xem đáp án A4</button>
+      ${exam.sample.docMode ? '<button type="button" class="btn sm" data-do="addDocSection">' + icon('plus') + 'Thêm mục</button>' : '<button type="button" class="btn sm" data-do="key">' + icon('key') + 'Xem đáp án A4</button>'}
       <button type="button" class="btn sm primary" data-do="exam">${icon('file')}Xem bản A4</button>
      </div>
     </div>
-    ${sampleWorkScanned ? '<p class="dc-warning" style="margin:8px 0 0">Đề được nhận dạng từ ảnh (OCR). Bấm vào từng câu bên dưới để rà soát nhanh.</p>' : ''}
-    <p class="muted" style="margin:6px 0 10px">Bấm trực tiếp vào phương án <b>A, B, C, D</b> để đặt đáp án đúng. Mọi sửa đổi tự động lưu và cập nhật ngay lên trang A4.</p>
+    ${sampleWorkScanned ? '<p class="dc-warning" style="margin:8px 0 0">Nội dung được nhận dạng từ ảnh (OCR). Bấm vào từng mục bên dưới để rà soát nhanh.</p>' : ''}
+    <p class="muted" style="margin:6px 0 10px">${exam.sample.docMode ? 'Mở từng mục bên dưới để sửa tiêu đề và nội dung đoạn văn — thay đổi tự động cập nhật lên trang A4.' : 'Bấm trực tiếp vào phương án <b>A, B, C, D</b> để đặt đáp án đúng. Mọi sửa đổi tự động lưu và cập nhật ngay lên trang A4.'}</p>
     <div id="smWorkList">${secListHtml}</div>
    </section>`;
  }
@@ -1087,6 +1216,18 @@ function bindSampleWorkEvents(host) {
   raw.value = sampleCleanText(raw.value);
   sampleWorkRaw = raw.value;
   if (progress) progress.textContent = 'Đã làm sạch khoảng trắng thừa, ký tự rác và chuẩn hóa dấu câu.';
+ });
+ host.querySelector('#smExampleOffice')?.addEventListener('click', () => {
+  raw.value = sampleDemoOfficeDoc();
+  sampleWorkRaw = raw.value;
+  if (keys) { keys.value = ''; sampleWorkKeys = ''; }
+  sampleWorkFiles = ['Thong-bao-Ke-hoach-A4.docx'];
+  sampleWorkScanned = false;
+  sampleOfficeMode = 'doc';
+  sampleWorkWordOnly = true;
+  if (wordOnlyChk) wordOnlyChk.checked = true;
+  if (progress) progress.textContent = 'Đã nạp mẫu Văn bản hành chính A4. Bấm “Phân tích & Trình bày A4” để xem ngay.';
+  raw.scrollTop = 0;
  });
  host.querySelector('#smExampleVn')?.addEventListener('click', () => {
   raw.value = sampleDemoVietnamese();
@@ -1331,7 +1472,12 @@ function sampleRegenerate(onlyAnswers = false) {
   if (sampleWorkRaw.trim()) return buildFromSampleWorkbench();
   sampleWorkOpen = true;
   render(true);
-  notify('Hãy chọn file, dán nội dung đề hoặc bấm “Thử đề Đa môn (VN)”.');
+  notify('Hãy chọn file, dán nội dung văn bản / đề mẫu hoặc bấm nút dùng thử.');
+  return;
+ }
+ if (exam.sample.docMode) {
+  downloadDoc(exam, false);
+  notify('Đã tải xuống văn bản Word chuẩn A4 (.docx).');
   return;
  }
  const savedOpt = clone(exam.sample.options);
@@ -1370,19 +1516,48 @@ function sampleHandle(action, i, rawVal) {
   case 'sampleImport':
    sampleWorkOpen = true;
    sampleWorkWordOnly = false;
+   sampleOfficeMode = 'mix';
    render(true);
    setTimeout(() => { $('#smImportAcc')?.setAttribute('open', ''); $('#smRaw')?.focus(); }, 20);
    return true;
   case 'sampleImportClean':
    sampleWorkOpen = true;
    sampleWorkWordOnly = true;
+   sampleOfficeMode = 'doc';
    render(true);
    setTimeout(() => { $('#smImportAcc')?.setAttribute('open', ''); $('#smRaw')?.focus(); }, 20);
-   notify('Đã bật chế độ Chỉ chuyển Word sạch (không đảo). Chọn file hoặc dán văn bản ở bên phải.');
+   notify('Đã bật chế độ Trình bày A4 sạch (giữ nguyên thứ tự gốc). Chọn file hoặc dán văn bản ở khung bên phải.');
    return true;
   case 'sampleBuildNow':
    buildFromSampleWorkbench();
    return true;
+  case 'setDocMode': {
+   const nextDoc = !!i;
+   exam.sample.docMode = nextDoc;
+   sampleOfficeMode = nextDoc ? 'doc' : 'mix';
+   if (nextDoc) {
+    const docPreset = builtInOfficePresets.find(p => p.id === 'officeDoc')?.layout;
+    if (docPreset) exam.sample.layout = { ...sampleLayout(exam), headerStyle: 'official', studentInfo: 'none', endMark: '' };
+    answerTab = false;
+   }
+   render();
+   notify(nextDoc ? 'Đã chuyển sang chế độ Văn bản hành chính A4.' : 'Đã chuyển sang chế độ Đề kiểm tra.');
+   return true;
+  }
+  case 'addDocSection': {
+   const newSec = { id: uid(), heading: 'MỤC MỚI ' + (exam.blocks.length + 1), dir: '', title: '', text: 'Nhập nội dung văn bản tại đây…', passage: 'Nhập nội dung văn bản tại đây…', cloze: false, lockOrder: true, items: [], us: [] };
+   exam.blocks.push(newSec);
+   if (exam.sample.sections) exam.sample.sections.push(clone(newSec));
+   sampleWorkOpen = true;
+   sampleWorkFocusSec = exam.blocks.length - 1;
+   exam.edited = true;
+   render();
+   setTimeout(() => {
+    const el = document.querySelector('[data-edit-sec="' + sampleWorkFocusSec + '"]');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+   }, 30);
+   return true;
+  }
   case 'closeGuide':
    sampleWorkGuideOpen = false;
    renderSampleWork();
@@ -1397,17 +1572,47 @@ function sampleHandle(action, i, rawVal) {
     L.endMark = isEn ? '— THE END —' : '— HẾT —';
     exam.sample.layout = L;
     render();
-    notify('Đã chọn môn: ' + sub);
+    notify('Đã chọn môn / nhóm: ' + sub);
    }
    return true;
   }
   case 'shareOffice': {
    const link = location.origin + location.pathname + '#van-phong';
    if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(link).then(() => notify('Đã sao chép link Văn phòng · Đa môn để gửi đồng nghiệp!'));
+    navigator.clipboard.writeText(link).then(() => notify('Đã sao chép liên kết EduOffice Văn phòng A4 để gửi đồng nghiệp!'));
    } else {
     notify('Sao chép liên kết: ' + link);
    }
+   return true;
+  }
+  case 'sampleQuickDemoOffice': {
+   const docParsed = sampleParseOfficeDoc(sampleDemoOfficeDoc());
+   const docPreset = builtInOfficePresets.find(p => p.id === 'officeDoc')?.layout || defaultSampleLayout();
+   const L = { ...defaultSampleLayout(), ...clone(docPreset), dept: docParsed.meta.dept || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO', presetId: 'officeDoc' };
+   const srcCfg = {
+    school: docParsed.meta.school || 'TRƯỜNG THPT CHU VĂN AN',
+    title: docParsed.meta.title,
+    year: docParsed.meta.year,
+    subject: 'VĂN BẢN HÀNH CHÍNH',
+    g: 10,
+    mins: 45,
+    code: '001',
+    fileName: 'Thong-bao-Ke-hoach-A4.docx',
+    options: { shuffleAnswers: false, shuffleQuestions: false, keepFixedChoices: true },
+    layout: L,
+    sections: docParsed.sections
+   };
+   exam = sampleBuildExam(srcCfg, null, null, '001');
+   exam.sample.docMode = true;
+   sampleOfficeMode = 'doc';
+   sampleInspTab = 1;
+   sampleWorkOpen = false;
+   sampleWorkFocusQ = -1;
+   sampleWorkFocusSec = -1;
+   answerTab = false;
+   zoom = 100;
+   render(true);
+   notify('Đã mở mẫu Văn bản hành chính A4 · Chỉnh trực tiếp Quốc hiệu, số trang, chữ ký ở cột trái!');
    return true;
   }
   case 'sampleQuickDemoVn':
@@ -1416,7 +1621,7 @@ function sampleHandle(action, i, rawVal) {
    const parsed = sampleParse(vn ? sampleDemoVietnamese() : sampleDemoText(), '');
    const m = parsed.meta;
    const sub = m.subject || (vn ? 'KHOA HỌC TỰ NHIÊN & TỔNG HỢP' : 'TIẾNG ANH 10');
-   const L = { ...sampleLayout(exam), qPrefix: vn ? 'Câu' : 'Question', endMark: vn ? '— HẾT —' : '— THE END —' };
+   const L = { ...sampleLayout(exam), headerStyle: 'exam', studentInfo: 'basic', qPrefix: vn ? 'Câu' : 'Question', endMark: vn ? '— HẾT —' : '— THE END —' };
    const srcCfg = {
     school: m.school || exam.school,
     title: m.title || 'ĐỀ KIỂM TRA',
@@ -1432,6 +1637,9 @@ function sampleHandle(action, i, rawVal) {
    };
    sampleCustomSubOpen = false;
    exam = sampleBuildExam(srcCfg, exam, null, vn ? '202' : '102');
+   exam.sample.docMode = false;
+   sampleOfficeMode = 'mix';
+   sampleInspTab = 0;
    sampleWorkOpen = false;
    sampleWorkFocusQ = -1;
    sampleWorkFocusSec = -1;
@@ -1443,16 +1651,16 @@ function sampleHandle(action, i, rawVal) {
   }
   case 'smTab':
    sampleInspTab = i;
+   sampleOfficeMode = i === 1 ? 'doc' : i === 2 ? 'tools' : 'mix';
+   $$('[data-omode]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.omode === sampleOfficeMode)));
    sampleFields(exam);
    return true;
   case 'sampleOffice':
-   sampleInspTab = 1;
-   sampleFields(exam);
+   setSampleOfficeMode('doc');
    return true;
   case 'sampleTools':
   case 'sampleToolsTab':
-   sampleInspTab = 2;
-   sampleFields(exam);
+   setSampleOfficeMode('tools');
    return true;
   case 'sampleBatch':
    sampleInspTab = 2;

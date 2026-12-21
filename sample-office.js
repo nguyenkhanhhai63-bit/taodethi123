@@ -44,8 +44,25 @@ function sampleLayout(e) {
 
 const builtInOfficePresets = [
  {
+  id: 'officeDoc',
+  name: 'Văn bản hành chính A4 (Quốc hiệu)',
+  desc: 'Quốc hiệu CHXHCN VN, lề hành chính 30mm, đường kẻ chân trang, số trang, khung chữ ký 2 cột.',
+  layout: {
+   ...defaultSampleLayout(),
+   headerStyle: 'official',
+   studentInfo: 'none',
+   marginPreset: 'official',
+   footerLine: true,
+   footerLineStyle: 'single',
+   pageNumFormat: 'vn',
+   signBox: '2col',
+   signTitles: ['Người lập văn bản', 'Thủ trưởng đơn vị', ''],
+   endMark: ''
+  }
+ },
+ {
   id: 'default',
-  name: 'Mặc định (Đề thi gọn)',
+  name: 'Đề kiểm tra gọn (Mặc định)',
   desc: '1 cột, 12pt, lề 15mm, số trang + đường kẻ chân trang.',
   layout: defaultSampleLayout()
  },
@@ -787,8 +804,8 @@ function runOfficeInlineAction(action, rawVal) {
    return true;
   }
   case 'exportBackupJson': {
-   const dump = { app: 'EngTest', version: 2, exportedAt: new Date().toISOString(), profile, saved, custom, sampleDraft: get(sampleDraftKey, null), officePresets: getOfficePresets() };
-   triggerTextDownload(JSON.stringify(dump, null, 2), 'EngTest-Sao-luu-' + new Date().toISOString().slice(0, 10) + '.json', 'application/json;charset=utf-8');
+   const dump = { app: 'EduOffice', version: 3, exportedAt: new Date().toISOString(), profile, saved, custom, sampleDraft: get(sampleDraftKey, null), officePresets: getOfficePresets() };
+   triggerTextDownload(JSON.stringify(dump, null, 2), 'EduOffice-Sao-luu-' + new Date().toISOString().slice(0, 10) + '.json', 'application/json;charset=utf-8');
    notify('Đã tải xuống tệp sao lưu toàn bộ dữ liệu (.json).');
    return true;
   }
@@ -869,7 +886,7 @@ document.addEventListener('change', async ev => {
  if (id === 'smBackupInput' && el.files?.[0]) {
   try {
    const data = JSON.parse(await el.files[0].text());
-   if (data?.app !== 'EngTest') throw Error('Tệp không đúng định dạng sao lưu EngTest.');
+   if (data?.app !== 'EduOffice' && data?.app !== 'EngTest') throw Error('Tệp không đúng định dạng sao lưu EduOffice.');
    if (data.profile) { profile = data.profile; put('profile', profile); updateProfile(); }
    if (Array.isArray(data.saved)) { const ids = new Set(data.saved.map(x => x.savedId)); saved = [...data.saved, ...saved.filter(x => !ids.has(x.savedId))]; put('saved', saved); }
    if (Array.isArray(data.custom)) { const ids = new Set(data.custom.map(x => x.id)); custom = [...data.custom, ...custom.filter(x => !ids.has(x.id))]; put('custom', custom); }

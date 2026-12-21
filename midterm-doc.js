@@ -212,7 +212,17 @@ function midDoc(e,key=false){
        case 'head':{
          const schoolCell=L?.dept?para(r(L.dept,'',Math.max(20,baseSz-2)),{align:'center'})+para(r(e.school,'b'),{align:'center'}):para(r(e.school,'b'),{align:L?.headerStyle==='official'?'center':'left'});
          const leftWithLogo=logoBytes?table([[para(logoRun(),{align:'center'}),schoolCell]],scaleW([1100,3650],Math.floor(contentW*0.47)),false,20,0):schoolCell;
-         if(L?.headerStyle==='official'){
+         if(e.sample?.docMode){
+           if(L?.headerStyle==='official'){
+             body+=table([
+               [leftWithLogo,para(r('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM','b',Math.max(20,baseSz-2)),{align:'center'})+para(r('Độc lập - Tự do - Hạnh phúc','bu',Math.max(20,baseSz-2)),{align:'center'})]
+             ],scaleW([4700,5300]),false,40,20);
+           }else if(e.school||L?.dept||logoBytes){
+             body+=leftWithLogo;
+           }
+           body+=para(r(e.title||'VĂN BẢN HÀNH CHÍNH','b',baseSz+4),{align:'center',before:120,after:e.year?30:100});
+           if(e.year)body+=para(r(e.year,'i',Math.max(20,baseSz-1)),{align:'center',after:100});
+         }else if(L?.headerStyle==='official'){
            body+=table([
              [leftWithLogo,para(r('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM','b',Math.max(20,baseSz-2)),{align:'center'})+para(r('Độc lập - Tự do - Hạnh phúc','bu',Math.max(20,baseSz-2)),{align:'center'})]
            ],scaleW([4700,5300]),false,40,20);

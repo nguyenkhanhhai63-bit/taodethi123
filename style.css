@@ -1,10 +1,10 @@
 @font-face{font-family:Inter;src:url(fonts/400Regular.woff) format("woff");font-weight:400;font-display:swap}
 @font-face{font-family:Inter;src:url(fonts/700Bold.woff) format("woff");font-weight:600 900;font-display:swap}
 :root{
- --primary:#5b46e8;--primary-h:#4a35d4;--soft:#f2f0ff;--soft-b:#d8d0fb;
+ --primary:#2f54eb;--primary-h:#1d39c4;--soft:#eef2ff;--soft-b:#c7d2fe;
  --text:#0f172a;--label:#334155;--muted:#64748b;
  --line:#e2e8f0;--border:#cbd5e1;--bg:#f4f6fb;--desk:#eaedf5;
- --purple:#6d54ee;--blue:#3b82f6;--green:#10b981;--orange:#f59e0b;
+ --purple:#4f46e5;--blue:#2563eb;--green:#10b981;--orange:#f59e0b;
  --r-card:12px;--r-ctrl:8px;--shadow:0 1px 2px #0f172a0a,0 4px 12px #0f172a05
 }
 *{box-sizing:border-box}
@@ -45,7 +45,10 @@ nav a.current{background:#fff;color:var(--primary);box-shadow:0 1px 2px #0f172a1
 .mode-pills button{height:34px;padding:0 13px;border-radius:8px;font-size:.85rem;font-weight:600;color:var(--muted)}
 .mode-pills button i svg{width:15px;height:15px}
 .mode-pills button:hover{color:var(--text);background:#f8fafc}
-.mode-pills button[aria-selected=true]{background:var(--primary);color:#fff;box-shadow:0 1px 3px #5b46e840}
+.mode-pills button[aria-selected=true]{background:var(--primary);color:#fff;box-shadow:0 1px 3px #2f54eb40}
+.mode-back,.mode-link{height:34px;padding:0 11px;border-radius:8px;font-size:.83rem;font-weight:600;color:var(--muted)}
+.mode-back:hover,.mode-link:hover{background:var(--soft);color:var(--primary)}
+.mode-back{color:var(--primary);background:#f8fafc}
 .mode-caption{font-size:.92rem;font-weight:700;color:var(--label);letter-spacing:-.02em}
 .mode-right{display:flex;align-items:center;gap:10px}
 

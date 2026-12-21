@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#5b46e8">
-<title>EngTest · Văn phòng Tạo đề &amp; Đảo đề Đa môn</title>
-<link rel="icon" href="logo.svg">
-<link rel="stylesheet" href="style.css?v=2.2">
+<meta name="theme-color" content="#2f54eb">
+<title>EduOffice · Trợ lý Văn phòng A4 &amp; Soạn đề Đa môn</title>
+<link rel="icon" href="logo.svg?v=3.0">
+<link rel="stylesheet" href="style.css?v=3.0">
 <link rel="stylesheet" href="midterm.css?v=2.0">
 <link rel="stylesheet" href="outline.css?v=2.0">
-<link rel="stylesheet" href="sample.css?v=2.2">
+<link rel="stylesheet" href="sample.css?v=3.0">
 <script defer src="reading-source.js?v=2.0"></script>
 <script defer src="external-readings.js"></script>
 <script defer src="unit-readings.js"></script>
@@ -19,11 +19,11 @@
 <script defer src="junior-8.js"></script>
 <script defer src="junior-9.js"></script>
 <script defer src="junior-units.js"></script>
-<script defer src="export.js?v=2.1"></script><script defer src="midterm-10.js"></script><script defer src="midterm-12.js"></script><script defer src="extra-10.js"></script><script defer src="extra-11.js"></script><script defer src="extra-12.js"></script><script defer src="midterm-data.js?v=2.0"></script><script defer src="focus.js?v=2.0"></script>
+<script defer src="export.js?v=3.0"></script><script defer src="midterm-10.js"></script><script defer src="midterm-12.js"></script><script defer src="extra-10.js"></script><script defer src="extra-11.js"></script><script defer src="extra-12.js"></script><script defer src="midterm-data.js?v=2.0"></script><script defer src="focus.js?v=2.0"></script>
 <script defer src="focus-10.js"></script>
 <script defer src="focus-11.js"></script>
 <script defer src="focus-12.js"></script>
-<script defer src="midterm-doc.js?v=2.0"></script><script defer src="midterm.js?v=2.2"></script><script defer src="mid-library.js?v=2.0"></script><script defer src="unit-language.js"></script>
+<script defer src="midterm-doc.js?v=3.0"></script><script defer src="midterm.js?v=3.0"></script><script defer src="mid-library.js?v=2.0"></script><script defer src="unit-language.js"></script>
 <script defer src="unit-junior.js"></script>
 <script defer src="unit-mid.js"></script>
 <script defer src="reading-sets.js"></script>
@@ -32,35 +32,36 @@
 <script defer src="outline-parse.js"></script>
 <script defer src="outline-exam.js"></script>
 <script defer src="outline-ui.js"></script>
-<script defer src="sample-office.js?v=2.2"></script>
-<script defer src="sample-exam.js?v=2.2"></script>
-<script defer src="app.js?v=2.2"></script>
+<script defer src="sample-office.js?v=3.0"></script>
+<script defer src="sample-exam.js?v=3.0"></script>
+<script defer src="app.js?v=3.0"></script>
 </head>
 <body>
 <header class="site-head">
  <div class="wrap head-inner">
-  <a href="#van-phong" class="brand"><img src="logo.svg" width="32" height="32" alt="">Eng<span>Test</span><em class="ver-pill">v2.2</em></a>
+  <a href="#van-phong" class="brand"><img src="logo.svg?v=3.0" width="32" height="32" alt="">Edu<span>Office</span><em class="ver-pill">v3.0</em></a>
   <nav aria-label="Menu chính">
-   <a href="#van-phong" data-page="van-phong"><i data-i="swap"></i>Văn phòng · Đa môn</a>
-   <a href="#tao-de" data-page="tao-de"><i data-i="squarePen"></i>Tiếng Anh 6–12</a>
-   <a href="#kho-de" data-page="kho-de"><i data-i="folder"></i>Kho đề</a>
-   <a href="#cau-hoi" data-page="cau-hoi"><i data-i="library"></i>Ngân hàng</a>
+   <a href="#van-phong" data-page="van-phong"><i data-i="file"></i>Văn phòng A4</a>
+   <a href="#mon-hoc" data-page="mon-hoc"><i data-i="book"></i>Kho môn học</a>
+   <a href="#kho-de" data-page="kho-de"><i data-i="folder"></i>Kho tài liệu</a>
   </nav>
   <div class="topright">
    <div class="actions" id="builderActions">
-    <button class="btn sm" data-do="save"><i data-i="save"></i><span>Lưu đề</span></button>
+    <button class="btn sm" data-do="save"><i data-i="save"></i><span>Lưu</span></button>
     <div class="exporter">
-     <button class="btn sm primary" data-do="export" aria-expanded="false" aria-controls="exportList"><i data-i="download"></i><span>Xuất đề</span><i data-i="down"></i></button>
+     <button class="btn sm primary" data-do="export" aria-expanded="false" aria-controls="exportList"><i data-i="download"></i><span>Xuất file</span><i data-i="down"></i></button>
      <div class="popover" hidden id="exportList">
       <div id="midDownloads" hidden>
-       <div class="dl-group">Bản học sinh</div>
-       <button data-do="midDownload" data-v="0"><i data-i="file"></i>Tải Word học sinh (.docx)</button>
-       <button data-do="midPrint" data-v="0"><i data-i="printer"></i>In / Lưu PDF học sinh</button>
-       <div class="dl-group staff">Bản giáo viên có đáp án</div>
-       <button data-do="midDownload" data-v="1"><i data-i="file"></i>Tải Word giáo viên (.docx)</button>
-       <button data-do="midPrint" data-v="1"><i data-i="printer"></i>In / Lưu PDF giáo viên</button>
+       <div class="dl-group" id="dlGroupStu">Bản chính / Học sinh</div>
+       <button data-do="midDownload" data-v="0"><i data-i="file"></i><span id="dlStuWord">Tải Word (.docx)</span></button>
+       <button data-do="midPrint" data-v="0"><i data-i="printer"></i><span id="dlStuPrint">In / Lưu PDF</span></button>
+       <div id="dlStaffBox">
+        <div class="dl-group staff">Bản có đáp án (Giáo viên)</div>
+        <button data-do="midDownload" data-v="1"><i data-i="file"></i>Tải Word kèm đáp án (.docx)</button>
+        <button data-do="midPrint" data-v="1"><i data-i="printer"></i>In / Lưu PDF kèm đáp án</button>
+       </div>
        <div id="sampleBatchDl" hidden>
-        <div class="dl-group">Xuất hàng loạt &amp; Văn phòng</div>
+        <div class="dl-group">Xuất hàng loạt &amp; Đa định dạng</div>
         <button data-do="sampleBatch"><i data-i="download"></i>Tạo nhiều mã đề (.zip)</button>
         <button data-do="sampleCsv"><i data-i="list"></i>Bảng đáp án Excel (.csv)</button>
         <button data-do="sampleAzota"><i data-i="file"></i>Xuất chuẩn Azota (.txt)</button>
@@ -75,38 +76,46 @@
    </div>
    <span class="vr"></span>
    <button class="ico" data-do="help" title="Hướng dẫn" aria-label="Hướng dẫn"><i data-i="help"></i></button>
-   <button class="avatar" data-do="profile" aria-label="Thông tin giáo viên & Sao lưu" title="Thông tin giáo viên & Sao lưu"><span id="initials">GV</span></button>
+   <button class="avatar" data-do="profile" aria-label="Hồ sơ cơ quan / người soạn" title="Hồ sơ cơ quan / người soạn"><span id="initials">VP</span></button>
   </div>
  </div>
 </header>
 
 <main class="wrap">
  <section id="sourcePage" hidden></section>
+ <section id="subjectsPage" hidden></section>
  <section id="builder">
   <div class="mode-strip">
-   <div class="mode-pills" id="engModes" role="tablist" aria-label="Chế độ tạo đề">
-    <button type="button" role="tab" data-mode="sample" aria-selected="false"><i data-i="swap"></i>Văn phòng · Đa môn</button>
-    <button type="button" role="tab" data-mode="scoped" aria-selected="false"><i data-i="book"></i>TA · Theo Unit</button>
-    <button type="button" role="tab" data-mode="outline" aria-selected="false"><i data-i="file"></i>TA · Theo đề cương</button>
-    <button type="button" role="tab" data-mode="mid" aria-selected="false"><i data-i="list"></i>TA · Đề soạn sẵn</button>
+   <div class="mode-pills" id="officeModes" role="tablist" aria-label="Chế độ Văn phòng A4">
+    <button type="button" role="tab" data-omode="mix" aria-selected="true"><i data-i="swap"></i>Trộn &amp; Đảo đề</button>
+    <button type="button" role="tab" data-omode="doc" aria-selected="false"><i data-i="file"></i>Văn bản &amp; Trình bày A4</button>
+    <button type="button" role="tab" data-omode="tools" aria-selected="false"><i data-i="sliders"></i>Công cụ &amp; Hàng loạt</button>
+   </div>
+   <div class="mode-pills" id="engModes" role="tablist" aria-label="Môn Tiếng Anh 6–12" hidden>
+    <a href="#mon-hoc" class="mode-back"><i data-i="book"></i>Kho môn học</a>
+    <span class="vr"></span>
+    <button type="button" role="tab" data-mode="scoped" aria-selected="false"><i data-i="book"></i>Theo Unit</button>
+    <button type="button" role="tab" data-mode="outline" aria-selected="false"><i data-i="file"></i>Theo đề cương</button>
+    <button type="button" role="tab" data-mode="mid" aria-selected="false"><i data-i="list"></i>Đề soạn sẵn</button>
+    <a href="#cau-hoi" class="mode-link"><i data-i="library"></i>Ngân hàng câu</a>
    </div>
    <div class="mode-right">
-    <h1 class="mode-caption" id="docHeading">Văn phòng Tạo đề &amp; Đảo đề Đa môn</h1>
-    <button type="button" class="btn sm" id="shareOfficeBtn" data-do="shareOffice" title="Sao chép liên kết công cụ Văn phòng để chia sẻ cho mọi môn học" hidden><i data-i="swap"></i>Chia sẻ link</button>
+    <h1 class="mode-caption" id="docHeading">Văn phòng A4 · Đa môn</h1>
+    <button type="button" class="btn sm" id="shareOfficeBtn" data-do="shareOffice" title="Sao chép liên kết chia sẻ công cụ Văn phòng A4" hidden><i data-i="swap"></i>Chia sẻ</button>
    </div>
    <select id="templateSelect" hidden aria-hidden="true">
     <option value="scoped">Giữa kỳ II · Chọn Unit</option>
     <option value="outline">Giữa kỳ II · Theo đề cương</option>
     <option value="mid">Giữa kỳ II · Đề soạn sẵn</option>
-    <option value="sample">Từ file đề mẫu · Đảo đề</option>
+    <option value="sample">Văn phòng A4 · Đa môn</option>
    </select>
   </div>
 
   <div class="layout">
    <aside class="card inspector" id="setup">
     <div class="card-head">
-     <h2><i data-i="sliders"></i><span id="setupTitle">Cấu hình</span></h2>
-     <button class="subtle" data-do="reset" title="Đặt lại cấu hình"><i data-i="reset"></i>Đặt lại</button>
+     <h2><i data-i="sliders"></i><span id="setupTitle">Bảng điều khiển</span></h2>
+     <button class="subtle" data-do="reset" title="Làm mới trang trống"><i data-i="reset"></i>Làm mới</button>
     </div>
     <div id="fields" class="inspector-scroll"></div>
     <div class="inspector-foot">
@@ -118,15 +127,15 @@
     <div id="unitBoard" hidden></div>
     <div class="toolbar">
      <div class="tabs" role="tablist" aria-label="Nội dung xem trước">
-      <button role="tab" aria-selected="true" data-do="exam"><i data-i="file"></i>Đề thi</button>
-      <button role="tab" aria-selected="false" data-do="key"><i data-i="key"></i>Đáp án</button>
-      <button role="tab" aria-selected="false" data-do="sampleWorkTab" id="workTabBtn" hidden><i data-i="pen"></i>Nhập &amp; Sửa đề</button>
+      <button role="tab" aria-selected="true" data-do="exam" id="examTabBtn"><i data-i="file"></i><span>Bản A4</span></button>
+      <button role="tab" aria-selected="false" data-do="key" id="keyTabBtn"><i data-i="key"></i>Đáp án</button>
+      <button role="tab" aria-selected="false" data-do="sampleWorkTab" id="workTabBtn" hidden><i data-i="pen"></i>Nhập &amp; Sửa</button>
      </div>
      <span id="docBadge" class="doc-badge" hidden></span>
      <div class="tools">
       <div class="zoom"><button class="ico" data-do="smaller" aria-label="Thu nhỏ" title="Thu nhỏ"><i data-i="minus"></i></button><button id="percent" data-do="normal" title="Về 100%">100%</button><button class="ico" data-do="larger" aria-label="Phóng to" title="Phóng to"><i data-i="plus"></i></button></div>
       <span class="vr"></span>
-      <button class="ico" data-do="headerEdit" aria-label="Chỉnh sửa đầu đề" title="Sửa thông tin đầu đề"><i data-i="pen"></i></button>
+      <button class="ico" data-do="headerEdit" aria-label="Sửa thông tin đầu trang" title="Sửa thông tin đầu trang"><i data-i="pen"></i></button>
       <button class="ico" data-do="quickprint" aria-label="In trang đang xem" title="In / Lưu PDF"><i data-i="printer"></i></button>
       <button class="ico" id="fullbtn" data-do="full" aria-label="Toàn màn hình" title="Toàn màn hình"><i data-i="expand"></i></button>
      </div>
