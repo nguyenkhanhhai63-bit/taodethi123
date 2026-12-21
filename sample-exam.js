@@ -21,6 +21,36 @@ function sampleAutoName(e) {
  return (e.title || 'ĐỀ KIỂM TRA') + ' · ' + base + ' · Mã ' + e.code;
 }
 
+function sampleCleanText(raw) {
+ return String(raw || '')
+  .replace(/\r\n?/g, '\n')
+  .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+  .replace(/[“”]/g, '"')
+  .replace(/[‘’]/g, "'")
+  .replace(/[‐‑–]/g, '-')
+  .replace(/\t+/g, ' ')
+  .replace(/[ \u00a0]{2,}/g, ' ')
+  .replace(/\b(Question|Câu|Cau)(\d{1,3})\b/gi, '$1 $2')
+  .replace(/(^|\s)(\*?[A-D]\.)(?=[A-Za-zÀ-ỹ0-9])/gm, '$1$2 ')
+  .replace(/\((\d{1,3})\)\s*(?:_{2,}|\.{3,}|…+)/g, '($1) _______')
+  .replace(/[ \t]+$/gm, '')
+  .replace(/\n{3,}/g, '\n\n')
+  .trim();
+}
+
+function samplePageNumLabel(e, pageNo, totalPages, key) {
+ const L = sampleLayout(e);
+ if (!L.showPageNum) return '';
+ const staff = key ? ' - Giáo viên' : '';
+ switch (L.pageNumFormat) {
+  case 'vn': return 'Trang ' + pageNo + ' / ' + totalPages + staff;
+  case 'slash': return pageNo + ' / ' + totalPages + staff;
+  case 'simple': return 'Trang ' + pageNo + staff;
+  case 'en': return 'Page ' + pageNo + ' of ' + totalPages + (key ? ' - Teacher' : '');
+  default: return 'Trang ' + pageNo + '/' + totalPages + ' - Mã đề thi ' + e.code + staff;
+ }
+}
+
 function blankSample(g = 10) {
  const grade = midGrades.includes(g) ? g : 10;
  const school = profile.school || (grade < 10 ? 'TRƯỜNG THCS ...................................' : 'TRƯỜNG THPT ...................................');
@@ -29,6 +59,7 @@ function blankSample(g = 10) {
   sample: {
    fileName: '',
    options: { shuffleAnswers: true, shuffleQuestions: false, keepFixedChoices: true },
+   layout: defaultSampleLayout(),
    sections: []
   },
   g: grade,
@@ -518,6 +549,7 @@ function sampleBuildExam(sourceCfg, prev = null, seed = null, codeOverride = nul
   fileName: cfg.fileName || '',
   options: clone(opts),
   applied: clone(opts),
+  layout: clone(cfg.layout || prev?.sample?.layout || defaultSampleLayout()),
   sections: clone(cfg.sections)
  };
  base.school = cfg.school ?? prev?.school ?? base.school;
@@ -547,12 +579,19 @@ function sampleNextCode(code, step = 1) {
 }
 
 function samplePages(e, key) {
+ const L = sampleLayout(e);
+ const fsScale = 12 / (L.fontSize || 12);
+ const lsScale = L.lineSpace === 'tight' ? 1.08 : L.lineSpace === 'loose' ? 0.87 : 1;
+ const mScale = L.marginPreset === 'exam' ? 1 : 0.92;
+ const colScale = L.twoCol ? 1.75 : 1;
+ const pageCap = Math.max(30, Math.round(50 * fsScale * lsScale * mScale * colScale));
  const pages = [[]];
- let pg = pages[0], left = 43;
+ let pg = pages[0], left = Math.max(24, pageCap - Math.round((7 + (L.scoreBox ? 5 : 0)) * colScale));
  const add = (kind, text = '', props = {}) => pg.push({ kind, text, ...props });
- const next = () => { pg = []; pages.push(pg); left = 50; };
+ const next = () => { pg = []; pages.push(pg); left = pageCap; };
  const widths = [25,33,41,50,50,83,78,18,33,33,50,56,25,33,25,28,50,50,50,50,50,50,50,50,50,50,28,28,56,56,56,44,92,72,67,67,72,61,56,72,72,33,39,72,61,89,72,72,56,72,67,56,61,72,72,94,72,72,61,33,28,33,47,50,33,44,50,44,50,44,33,50,50,28,28,50,28,78,50,50,50,50,33,39,28,50,50,72,50,50,44,48,20,48,54];
- function wrap(txt, width = 3940) {
+ const lineW = L.twoCol ? 1920 : 3940;
+ function wrap(txt, width = lineW) {
   let lines = 0;
   for (const line of String(txt || '').split('\n')) {
    let used = 0; lines++;
@@ -567,9 +606,9 @@ function samplePages(e, key) {
  }
  const reserve = n => { if (left < n && pg.length) next(); left -= n; };
  function cost(q) {
-  if (!q.choices.length) return wrap(midLabel(e, q) + ' ' + q.q, 3890) + 2.2;
-  const cols = midColumns(q), inline = !q.standalone && !q.q && cols > 1, w = (inline ? 3240 : 4020) / cols;
-  let lines = inline ? 0 : q.ordering ? 1 + wrap(q.q) : wrap(midLabel(e, q) + '  ' + q.q, 3890);
+  if (!q.choices.length) return wrap(midLabel(e, q) + ' ' + q.q, lineW) + 2.2;
+  const cols = midColumns(q, e), inline = !q.standalone && !q.q && cols > 1 && !L.twoCol, w = (inline ? 3240 : lineW) / cols;
+  let lines = inline ? 0 : q.ordering ? 1 + wrap(q.q) : wrap(midLabel(e, q) + '  ' + q.q, lineW);
   for (let j = 0; j < q.choices.length; j += cols) {
    lines += Math.max(...q.choices.slice(j, j + cols).map(v => wrap('D. ' + v, w)));
   }
@@ -577,37 +616,64 @@ function samplePages(e, key) {
  }
 
  add('head');
- add('ident', 'Họ và tên: ....................................................................................       Lớp: .........................');
- left -= 2;
+ if (L.studentInfo === 'sbd') {
+  add('ident', 'Họ và tên: ........................................   SBD: ...............   Phòng: ......   Lớp: ..........');
+  left -= 2;
+ } else if (L.studentInfo !== 'none') {
+  add('ident', 'Họ và tên: .....................................................................   Lớp: ...................');
+  left -= 2;
+ }
+ if (L.scoreBox) {
+  add('scorebox');
+ }
 
  e.blocks.forEach((b, p) => {
-  const headerH = (b.heading ? 2 : 0) + (b.dir ? wrap(b.dir) + 0.8 : 0) + (b.title ? 1.6 : 0) + (b.text ? wrap(b.text) + 1 : 0);
+  const ptTag = sampleSectionPoints(e, b);
+  const headingText = b.heading ? b.heading + ptTag : '';
+  const dirText = !b.heading && b.dir ? b.dir + ptTag : b.dir;
+  const headerH = (headingText ? 2 : 0) + (dirText ? wrap(dirText) + 0.8 : 0) + (b.title ? 1.6 : 0) + (b.text ? wrap(b.text) + 1 : 0);
   const firstTwo = b.items.slice(0, 2).reduce((a, q) => a + cost(q), 0);
-  if (pg.length > 2 && left < Math.min(headerH + firstTwo, 48)) next();
+  if (pg.length > 2 && left < Math.min(headerH + firstTwo, pageCap - 2)) next();
   left -= headerH;
-  if (b.heading) add('major', b.heading, { section: p });
-  if (b.dir) add('dir', b.dir, { section: b.heading ? undefined : p });
+  if (headingText) add('major', headingText, { section: p });
+  if (dirText) add('dir', dirText, { section: headingText ? undefined : p });
   if (b.title) add('center', b.title, { block: p });
   if (b.text) add('text', b.text, { block: p });
   b.items.forEach((item, idx) => {
    reserve(cost(item));
-   add('q', '', { item, section: !b.heading && !b.dir && idx === 0 ? p : undefined });
+   add('q', '', { item, section: !headingText && !dirText && idx === 0 ? p : undefined });
   });
  });
+
+ if (L.endMark) {
+  reserve(2);
+  add('endmark', L.endMark);
+ }
+ if (L.signBox && L.signBox !== 'none') {
+  reserve(7);
+  add('signbox');
+ }
+
+ const mcAll = e.qs.filter(q => q.choices.length);
+ if (L.answerSheet && mcAll.length) {
+  next();
+  add('answersheet');
+ }
 
  if (key) {
   next();
   add('keytitle', 'ĐÁP ÁN VÀ BẢNG ĐỐI CHIẾU');
   add('center', (e.subject || ('TIẾNG ANH ' + e.g)) + ' – MÃ ĐỀ ' + e.code);
-  const mc = e.qs.filter(q => q.choices.length);
+  const mc = mcAll;
   const open = e.qs.filter(q => !q.choices.length);
   const answered = mc.filter(q => q.answer).length;
+  const st = sampleScoringStats(e);
   if (mc.length) {
-   add('sub', 'I. Đáp án trắc nghiệm (' + mc.length + ' câu' + (answered < mc.length ? ' · ' + answered + ' câu đã gắn đáp án' : '') + ')');
+   add('sub', 'I. Đáp án trắc nghiệm (' + mc.length + ' câu' + (L.showPoints ? ' · ' + dcNumber(st.totalMcPts) + ' điểm · ' + dcNumber(st.perMc) + ' đ/câu' : '') + (answered < mc.length ? ' · ' + answered + ' câu đã gắn đáp án' : '') + ')');
    add('keytable');
   }
   if (open.length) {
-   add('sub', (mc.length ? 'II. ' : '') + 'Phần tự luận (' + open.length + ' câu)');
+   add('sub', (mc.length ? 'II. ' : '') + 'Phần tự luận (' + open.length + ' câu' + (L.showPoints ? ' · ' + dcNumber(st.totalOpenPts) + ' điểm · ' + dcNumber(st.perOpen) + ' đ/câu' : '') + ')');
    open.forEach(q => add('solution', q.answer || '(Chưa nhập đáp án gợi ý)', { n: q.n }));
   }
   const applied = e.sample?.applied || e.sample?.options;
@@ -658,6 +724,7 @@ function sampleFields(e) {
   return;
  }
  const opts = e.sample.options;
+ const L = sampleLayout(e);
  const mcCount = e.qs.filter(q => q.choices.length).length;
  const openCount = e.qs.length - mcCount;
  const sections = e.blocks.map((b, i) => {
@@ -666,11 +733,15 @@ function sampleFields(e) {
   return '<div class="section-entry"><button class="section-jump sm-sec-jump" data-do="jump" data-v="' + i + '" title="' + esc(name) + '"><span>' + esc(name) + '</span><small>' + esc(range) + '</small></button></div>';
  }).join('');
 
+ const allPresets = [...builtInOfficePresets, ...getOfficePresets()];
+ const presetOptions = '<option value="">— Chọn mẫu văn phòng nhanh —</option>' +
+  allPresets.map(p => '<option value="' + esc(p.id) + '"' + (L.presetId === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+
  $('#fields').innerHTML = `
   <button class="dc-current" data-do="sampleImport">
    <span>${icon('file')}${esc(e.sample.fileName || 'Đề mẫu đã nhập')}${icon('pen')}</span>
    <strong>${e.qs.length} câu (${mcCount} trắc nghiệm${openCount ? ' · ' + openCount + ' tự luận' : ''})</strong>
-   <small>Bấm để đổi file hoặc duyệt lại đề gốc</small>
+   <small>Bấm để đổi/gộp file hoặc duyệt lại đề gốc</small>
   </button>
   <div class="mid-config">
    <div class="split">
@@ -683,6 +754,17 @@ function sampleFields(e) {
     <label class="checkline"><input id="smOptAns" type="checkbox" ${opts.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
     <label class="checkline"><input id="smOptQs" type="checkbox" ${opts.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần</label>
     <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “All of the above / Cả A và B”</label>
+   </div>
+   <div class="field-head"><strong>Văn phòng &amp; Trang in</strong></div>
+   <select id="smPresetSelect" class="control sm-preset-sel" aria-label="Mẫu định dạng văn phòng">${presetOptions}</select>
+   <div class="sm-toggles">
+    <label class="checkline"><input id="smLayPage" type="checkbox" ${L.showPageNum ? 'checked' : ''}>Đánh số trang</label>
+    <label class="checkline"><input id="smLayFootLine" type="checkbox" ${L.footerLine ? 'checked' : ''}>Đường kẻ chân trang</label>
+    <label class="checkline"><input id="smLaySheet" type="checkbox" ${L.answerSheet ? 'checked' : ''}>Phiếu tô trắc nghiệm</label>
+   </div>
+   <div class="sm-tool-row">
+    <button class="btn sm" data-do="sampleOffice">${icon('sliders')}Trang in</button>
+    <button class="btn sm" data-do="sampleTools">${icon('pen')}Công cụ</button>
    </div>
    <div class="field-head"><strong>Các phần trong đề</strong><span class="pill">${e.blocks.length} phần</span></div>
    <div class="section-list">${sections}</div>
@@ -731,12 +813,13 @@ function smImportStep(state) {
   <section id="smSource" ${state.reuse ? 'hidden' : ''}>
    <div id="smDrop" class="dc-drop">
     <input hidden type="file" id="smFiles" multiple accept=".doc,.docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt">
-    <button type="button" id="smBrowse" class="btn">${icon('folder')}Chọn tệp đề mẫu</button>
-    <div><b>Hoặc kéo thả file đề mẫu vào đây</b><p>Word (.docx, .doc), PDF, ảnh chụp, TXT · Tối đa 25 MB</p></div>
+    <button type="button" id="smBrowse" class="btn">${icon('folder')}Chọn 1 hoặc nhiều tệp</button>
+    <div><b>Kéo thả file đề mẫu (chọn nhiều file để gộp đề)</b><p>Word (.docx, .doc), PDF, ảnh chụp OCR, TXT · Tối đa 25 MB/tệp</p></div>
    </div>
    <p class="dc-status" id="smProgress" role="status">${esc(state.files.join(' · '))}</p>
    <div class="dc-row">
     <label for="smRaw">Nội dung đề mẫu</label>
+    <button type="button" id="smClean" class="subtle">Chuẩn hóa văn bản</button>
     <button type="button" id="smExample" class="subtle">Thử ví dụ</button>
     <button type="button" id="smClear" class="subtle">Xóa</button>
    </div>
@@ -745,7 +828,7 @@ function smImportStep(state) {
    <p class="dc-muted">Tự động nhận diện đáp án đánh dấu bằng tô vàng, gạch chân, chữ đỏ trong Word, dấu <b>*</b> trước phương án (ví dụ <code>*B.</code>), hoặc bảng ĐÁP ÁN cuối đề.</p>
   </section>
   <div class="sm-opt-box">
-   <b>Tùy chọn tạo đề mới</b>
+   <div class="dc-row" style="margin:0"><b>Tùy chọn tạo đề mới</b><button type="button" id="smWordOnly" class="subtle">Chỉ chuyển Word sạch (không đảo)</button></div>
    <label class="checkline"><input type="checkbox" id="smInitAns" ${state.options.shuffleAnswers ? 'checked' : ''}>Đảo đáp án A, B, C, D</label>
    <label class="checkline"><input type="checkbox" id="smInitQs" ${state.options.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần (tự giữ nguyên thứ tự bài điền từ)</label>
    <label class="checkline"><input type="checkbox" id="smInitFixed" ${state.options.keepFixedChoices ? 'checked' : ''}>Giữ cố định các đáp án “All of the above”, “Both A and B”, “Tất cả đều đúng”</label>
@@ -805,6 +888,18 @@ function smImportStep(state) {
   };
  }
  browse.onclick = () => $('#smFiles').click();
+ $('#smWordOnly').onclick = () => {
+  $('#smInitAns').checked = false;
+  $('#smInitQs').checked = false;
+  record();
+  progress.textContent = 'Đã chuyển sang chế độ giữ nguyên thứ tự gốc (chỉ làm sạch & xuất Word chuẩn A4).';
+ };
+ $('#smClean').onclick = () => {
+  if (!raw.value.trim()) return;
+  raw.value = sampleCleanText(raw.value);
+  record();
+  progress.textContent = 'Đã làm sạch khoảng trắng thừa, ký tự rác và chuẩn hóa dấu câu.';
+ };
  $('#smExample').onclick = () => {
   if (raw.value.trim() && !window.confirm('Thay nội dung đang nhập bằng đề mẫu ví dụ?')) return;
   raw.value = sampleDemoText();
@@ -1116,6 +1211,7 @@ function sampleBatchDialog() {
    <label class="checkline"><input type="checkbox" name="incStudent" checked>Bản học sinh (.docx) cho từng mã đề</label>
    <label class="checkline"><input type="checkbox" name="incTeacher" checked>Bản giáo viên có đáp án (.docx) cho từng mã đề</label>
    <label class="checkline"><input type="checkbox" name="incSummary" checked>Bảng đáp án tổng hợp tất cả mã đề (.docx)</label>
+   <label class="checkline"><input type="checkbox" name="incCsv" checked>Bảng đáp án Excel (.csv) cho phần mềm chấm điểm</label>
   </div>`;
  modal('Tạo nhiều mã đề (.zip)', body, 'Tải gói ZIP', v => {
   const count = Math.max(2, Math.min(20, +v.count || 4));
@@ -1123,7 +1219,8 @@ function sampleBatchDialog() {
   const incStudent = !!v.incStudent;
   const incTeacher = !!v.incTeacher;
   const incSummary = !!v.incSummary;
-  if (!incStudent && !incTeacher && !incSummary) return 'Chọn ít nhất một loại tệp để xuất.';
+  const incCsv = !!v.incCsv;
+  if (!incStudent && !incTeacher && !incSummary && !incCsv) return 'Chọn ít nhất một loại tệp để xuất.';
 
   const srcCfg = {
    school: exam.school,
@@ -1134,6 +1231,7 @@ function sampleBatchDialog() {
    mins: exam.mins,
    fileName: exam.sample.fileName,
    options: exam.sample.options,
+   layout: exam.sample.layout,
    sections: exam.sample.sections
   };
 
@@ -1148,6 +1246,7 @@ function sampleBatchDialog() {
    if (incTeacher) files['De-ma-' + code + '-Giao-vien.docx'] = midDoc(ex, true);
   }
   if (incSummary) files['Bang-dap-an-tong-hop.docx'] = sampleSummaryDoc(variants);
+  if (incCsv) files['Bang-dap-an-Excel.csv'] = buildExcelAnswerCsv(variants);
 
   const blob = new Blob([storedZip(files)], { type: 'application/zip' });
   const url = URL.createObjectURL(blob);
@@ -1191,7 +1290,12 @@ function sampleRegenerate(onlyAnswers = false) {
 function sampleHandle(action, i) {
  switch (action) {
   case 'sampleImport': openSampleImport(false); return true;
+  case 'sampleOffice': sampleOfficeDialog(0); return true;
+  case 'sampleTools': sampleToolsDialog(0); return true;
   case 'sampleBatch': sampleBatchDialog(); return true;
+  case 'sampleCsv': exportSampleCsv(exam); return true;
+  case 'sampleAzota': exportAzotaText(exam); return true;
+  case 'sampleQuizizz': exportQuizizzCsv(exam); return true;
   case 'sampleShuffleOnly':
    guardDraft(() => sampleRegenerate(true));
    return true;
@@ -1210,7 +1314,7 @@ function sampleHandle(action, i) {
    });
    return true;
   case 'help':
-   modal('Tạo đề từ file đề mẫu', '<ol class="guide"><li>Chọn tệp đề mẫu (.docx, .doc, .pdf, ảnh hoặc .txt) hoặc dán nội dung trực tiếp.</li><li>Hệ thống tự tách các phần, đoạn văn đọc hiểu, bài điền từ, câu trắc nghiệm và câu tự luận.</li><li>Chọn tùy chọn <b>Đảo đáp án A–D</b> và/hoặc <b>Đảo thứ tự câu hỏi trong từng phần</b>. Bài điền từ có số thứ tự trong đoạn văn luôn được giữ đúng thứ tự câu.</li><li>Bấm <b>Tạo đề mới</b> để sinh mã đề mới, hoặc dùng <b>Tạo nhiều mã đề (.zip)</b> để xuất hàng loạt nhiều mã đề Word kèm bảng đáp án tổng hợp.</li><li>Có thể bấm trực tiếp vào bất kỳ câu hỏi hoặc đoạn văn nào trên bản xem trước để chỉnh sửa trước khi tải Word hoặc in PDF.</li></ol>', null, null, '', true);
+   modal('Tạo đề từ file đề mẫu & Văn phòng', '<ol class="guide"><li>Chọn 1 hoặc nhiều tệp (.docx, .doc, .pdf, ảnh OCR hoặc .txt) để tạo đề mới hoặc gộp đề.</li><li>Bật <b>Đảo đáp án A–D</b> / <b>Đảo câu</b> để sinh mã đề mới, hoặc chọn <b>Chỉ chuyển Word sạch</b> để giữ nguyên thứ tự gốc.</li><li>Dùng mục <b>Văn phòng &amp; Trang in</b> để chọn nhanh mẫu (15 phút, Học kỳ chuẩn Sở, Phiếu 2 cột), đánh số trang, đường kẻ chân trang, logo trường, khung điểm, chữ ký duyệt đề và phiếu tô trắc nghiệm.</li><li>Dùng <b>Công cụ</b> để Tìm &amp; thay thế hàng loạt, chuẩn hóa văn bản, chia thang điểm tự động, lọc câu trùng, tách đề lớn thành nhiều đề nhỏ, và sao lưu/khôi phục toàn bộ dữ liệu (.json).</li><li>Ở mục <b>Xuất đề</b> có thể tải Word học sinh/giáo viên, in PDF, xuất bảng đáp án Excel (.csv), định dạng Azota/Quizizz hoặc gói ZIP nhiều mã đề.</li></ol>', null, null, '', true);
    return true;
  }
  if (['export', 'save', 'midDownload', 'midPrint', 'quickprint', 'key'].includes(action) && !sampleValid(exam)) {
@@ -1222,10 +1326,22 @@ function sampleHandle(action, i) {
 
 document.addEventListener('change', ev => {
  if (!exam?.sample) return;
+ if (ev.target.id === 'smPresetSelect' && ev.target.value) {
+  applyOfficePreset(ev.target.value);
+  return;
+ }
  if (['smOptAns', 'smOptQs', 'smOptFixed'].includes(ev.target.id)) {
   exam.sample.options.shuffleAnswers = $('#smOptAns').checked;
   exam.sample.options.shuffleQuestions = $('#smOptQs').checked;
   exam.sample.options.keepFixedChoices = $('#smOptFixed').checked;
   put(sampleDraftKey, exam);
+ }
+ if (['smLayPage', 'smLayFootLine', 'smLaySheet'].includes(ev.target.id)) {
+  const L = sampleLayout(exam);
+  L.showPageNum = $('#smLayPage').checked;
+  L.footerLine = $('#smLayFootLine').checked;
+  L.answerSheet = $('#smLaySheet').checked;
+  exam.sample.layout = L;
+  render();
  }
 });

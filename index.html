@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#6946df">
 <title>EngTest – Tạo đề thi tiếng Anh THCS và THPT</title>
 <link rel="icon" href="logo.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="reading-source.js"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="reading-source.js?v=3"></script>
 <script defer src="external-readings.js"></script>
 <script defer src="unit-readings.js"></script>
 <script defer src="bank.js"></script><script defer src="junior.js"></script>
@@ -16,24 +16,25 @@
 <script defer src="junior-8.js"></script>
 <script defer src="junior-9.js"></script>
 <script defer src="junior-units.js"></script>
-<script defer src="export.js"></script><script defer src="midterm-10.js"></script><script defer src="midterm-12.js"></script><script defer src="extra-10.js"></script><script defer src="extra-11.js"></script><script defer src="extra-12.js"></script><script defer src="midterm-data.js"></script><script defer src="focus.js"></script>
+<script defer src="export.js?v=3"></script><script defer src="midterm-10.js"></script><script defer src="midterm-12.js"></script><script defer src="extra-10.js"></script><script defer src="extra-11.js"></script><script defer src="extra-12.js"></script><script defer src="midterm-data.js?v=3"></script><script defer src="focus.js?v=3"></script>
 <script defer src="focus-10.js"></script>
 <script defer src="focus-11.js"></script>
 <script defer src="focus-12.js"></script>
-<script defer src="midterm-doc.js"></script><script defer src="midterm.js"></script><script defer src="mid-library.js"></script><script defer src="unit-language.js"></script>
+<script defer src="midterm-doc.js?v=3"></script><script defer src="midterm.js?v=3"></script><script defer src="mid-library.js?v=3"></script><script defer src="unit-language.js"></script>
 <script defer src="unit-junior.js"></script>
 <script defer src="unit-mid.js"></script>
 <script defer src="reading-sets.js"></script>
-<script defer src="unit-view.js"></script>
-<script defer src="outline-files.js"></script>
+<script defer src="unit-view.js?v=3"></script>
+<script defer src="outline-files.js?v=3"></script>
 <script defer src="outline-parse.js"></script>
 <script defer src="outline-exam.js"></script>
 <script defer src="outline-ui.js"></script>
-<script defer src="sample-exam.js"></script>
-<script defer src="app.js"></script>
-<link rel="stylesheet" href="midterm.css">
+<script defer src="sample-office.js?v=3"></script>
+<script defer src="sample-exam.js?v=3"></script>
+<script defer src="app.js?v=3"></script>
+<link rel="stylesheet" href="midterm.css?v=3">
 <link rel="stylesheet" href="outline.css">
-<link rel="stylesheet" href="sample.css">
+<link rel="stylesheet" href="sample.css?v=3">
 </head>
 <body>
 <header class="site-head">
@@ -77,8 +78,11 @@
        <button data-do="midDownload" data-v="1"><i data-i="file"></i>Tải Word giáo viên</button>
        <button data-do="midPrint" data-v="1"><i data-i="printer"></i>In / PDF giáo viên</button>
        <div id="sampleBatchDl" hidden>
-        <div class="dl-group">Xuất hàng loạt</div>
+        <div class="dl-group">Xuất hàng loạt &amp; Văn phòng</div>
         <button data-do="sampleBatch"><i data-i="download"></i>Tạo nhiều mã đề (.zip)</button>
+        <button data-do="sampleCsv"><i data-i="list"></i>Bảng đáp án Excel (.csv)</button>
+        <button data-do="sampleAzota"><i data-i="file"></i>Xuất chuẩn Azota (.txt)</button>
+        <button data-do="sampleQuizizz"><i data-i="file"></i>Xuất chuẩn Quizizz (.csv)</button>
        </div>
       </div>
       <button data-do="docx"><i data-i="file"></i>Tải Word (.docx)</button>

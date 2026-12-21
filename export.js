@@ -78,15 +78,23 @@ function makeDocument(e,withKey=false){
  body+='<w:sectPr><w:footerReference w:type="default" r:id="rId1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="965" w:bottom="850" w:left="965" w:header="370" w:footer="390" w:gutter="0"/></w:sectPr>';
  return wordPackage(body,para(run('Mã đề '+e.code+'   ·   Trang ',false,false,20)+'<w:fldSimple w:instr="PAGE"/><w:r><w:t>/</w:t></w:r><w:fldSimple w:instr="NUMPAGES"/>',{align:'right'}),xml,ns,rel,pack,urls);
 }
-function wordPackage(body,foot,xml,ns,rel,pack,urls=[]){
+function wordPackage(body,foot,xml,ns,rel,pack,urls=[],head='',media=null){
  const links=urls.map((url,i)=>'<Relationship Id="rId'+(i+2)+'" Type="'+rel+'/hyperlink" Target="'+esc(url)+'" TargetMode="External"/>').join('');
- return storedZip({
-   '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>',
+ const headOverride=head?'<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>':'';
+ const headRel=head?'<Relationship Id="rIdH1" Type="'+rel+'/header" Target="header1.xml"/>':'';
+ const imgDefault=media?'<Default Extension="png" ContentType="image/png"/>':'';
+ const imgRel=media?'<Relationship Id="rIdImg1" Type="'+rel+'/image" Target="media/logo.png"/>':'';
+ const imgNs=media?' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"':'';
+ const pkg={
+   '[Content_Types].xml':xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+imgDefault+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'+headOverride+'</Types>',
    '_rels/.rels':xml+'<Relationships xmlns="'+pack+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="word/document.xml"/></Relationships>',
-   'word/_rels/document.xml.rels':xml+'<Relationships xmlns="'+pack+'"><Relationship Id="rId1" Type="'+rel+'/footer" Target="footer1.xml"/>'+links+'</Relationships>',
+   'word/_rels/document.xml.rels':xml+'<Relationships xmlns="'+pack+'"><Relationship Id="rId1" Type="'+rel+'/footer" Target="footer1.xml"/>'+headRel+imgRel+links+'</Relationships>',
    'word/footer1.xml':xml+'<w:ftr xmlns:w="'+ns+'">'+foot+'</w:ftr>',
-   'word/document.xml':xml+'<w:document xmlns:w="'+ns+'" xmlns:r="'+rel+'"><w:body>'+body+'</w:body></w:document>'
- })
+   'word/document.xml':xml+'<w:document xmlns:w="'+ns+'" xmlns:r="'+rel+'"'+imgNs+'><w:body>'+body+'</w:body></w:document>'
+ };
+ if(head)pkg['word/header1.xml']=xml+'<w:hdr xmlns:w="'+ns+'">'+head+'</w:hdr>';
+ if(media)pkg['word/media/logo.png']=media;
+ return storedZip(pkg)
 }
 function downloadDoc(e,key){
  const blob=new Blob([makeDocument(e,key)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});

@@ -256,7 +256,7 @@ function editHeader(){
  })
 }
 function profileDialog(){
- modal('Thông tin giáo viên',input('Tên giáo viên','name',profile.name,'maxlength="60" placeholder="Nhập họ và tên"')+input('Tên trường','school',profile.school,'maxlength="100" placeholder="Nhập tên trường"')+'<p class="muted">Tên trường được in ở đầu đề. Thông tin chỉ lưu trên trình duyệt này.</p>','Lưu thông tin',v=>{profile={name:v.name.trim(),school:v.school.trim()};put('profile',profile);if(!isMid()||profile.school)exam.school=profile.school;updateProfile();render();notify('Đã lưu thông tin giáo viên.')})
+ modal('Thông tin giáo viên',input('Tên giáo viên','name',profile.name,'maxlength="60" placeholder="Nhập họ và tên"')+input('Tên trường','school',profile.school,'maxlength="100" placeholder="Nhập tên trường"')+'<p class="muted">Tên trường được in ở đầu đề. Thông tin chỉ lưu trên trình duyệt này.</p>','Lưu thông tin',v=>{profile={name:v.name.trim(),school:v.school.trim()};put('profile',profile);if(!isMid()||profile.school)exam.school=profile.school;updateProfile();render();notify('Đã lưu thông tin giáo viên.')},'<button type="button" class="subtle" data-do="openBackup">'+icon('save')+'Sao lưu / Khôi phục (.json)</button>')
 }
 function editor(q,where,index=-1){
  const inBank=where==='bank',fresh=index===-1,writing=q.t===3;
@@ -364,6 +364,7 @@ function guardDraft(fn){
 }
 function handle(action,v,b){
  if(action==='outline'){openOutline();return}
+ if(action==='openBackup'){sampleToolsDialog(3);return}
  if(action==='sample'){exam=readSampleDraft();answerTab=false;zoom=100;history.replaceState(null,'','#de-mau');render(true);if(!sampleValid(exam))openSampleImport(true);return}
  let i=Number(v);
  if(isMid()&&midHandle(action,i))return;

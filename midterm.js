@@ -71,16 +71,36 @@ function midFields(){
 }
 const midText=s=>lines(s).replace(/\*\*([^*]+)\*\*/g,'<b><u>$1</u></b>').replace(/(\(\d+\)) *_+/g,'<b>$1&nbsp;_______</b>').replace(/\bNOT\b/g,'<b>NOT</b>');
 function midPaper(e,key,printing=false){
- const parts=midPages(e,key);
+ const parts=midPages(e,key),L=e.sample?sampleLayout(e):null;
+ const studentPageCount=parts.length-(key?1:0)-(L?.answerSheet&&e.qs.some(q=>q.choices.length)?1:0);
  function edit(action,i,desc){return printing?'':' data-do="'+action+'" data-v="'+i+'" tabindex="0" role="button" title="'+desc+'"'}
  const out=parts.map((page,index)=>{
-   let body='';
+   let body='',isSpecialPage=false;
    for(const node of page){
      const {text,kind,item:q,block,section}=node;
+     if(kind==='answersheet'||kind==='keytitle')isSpecialPage=true;
      const anchor=section!==undefined?' data-section="'+section+'"':'';
      const para=(cls,content,attr='')=>'<div class="mt-'+cls+'"'+anchor+attr+'>'+content+'</div>';
      switch(kind){
-       case 'head':body+=para('head','<table><tbody><tr><td><b>'+esc(e.school)+'</b></td><td><b>'+esc(e.title)+'<br>NĂM HỌC '+esc(e.year)+'</b></td></tr><tr><td>Đề kiểm tra có '+(parts.length-(key?1:0))+' trang</td><td><b>MÔN:</b> '+esc(e.sample&&e.subject?e.subject:'TIẾNG ANH '+e.g)+' &nbsp; <b>MÃ ĐỀ: '+esc(e.code)+'</b><br><i>Thời gian: '+e.mins+' phút (không kể thời gian giao đề)</i></td></tr></tbody></table>',edit('headerEdit',0,'Chỉnh sửa thông tin đề'));break;
+       case 'head':{
+         const schoolTxt=(L?.dept?'<div>'+esc(L.dept)+'</div>':'')+'<b>'+esc(e.school)+'</b>';
+         const leftCell=L?.logoData?'<div class="mt-head-logo"><img src="'+L.logoData+'" alt=""><div>'+schoolTxt+'</div></div>':schoolTxt;
+         if(L?.headerStyle==='official'){
+           body+=para('head mt-head-official','<table><tbody><tr><td>'+leftCell+'</td><td><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><span class="sm-motto">Độc lập - Tự do - Hạnh phúc</span></td></tr></tbody></table><div class="sm-exam-banner"><b>'+esc(e.title)+(e.year?' · NĂM HỌC '+esc(e.year):'')+'</b><span><b>MÔN:</b> '+esc(e.subject||'TIẾNG ANH '+e.g)+' &nbsp;·&nbsp; <b>MÃ ĐỀ: '+esc(e.code)+'</b> &nbsp;·&nbsp; <i>Thời gian: '+e.mins+' phút</i></span></div>',edit('headerEdit',0,'Chỉnh sửa thông tin đề'));
+         }else{
+           body+=para('head','<table><tbody><tr><td>'+leftCell+'</td><td><b>'+esc(e.title)+'<br>NĂM HỌC '+esc(e.year)+'</b></td></tr><tr><td>Đề kiểm tra có '+Math.max(1,studentPageCount)+' trang</td><td><b>MÔN:</b> '+esc(e.sample&&e.subject?e.subject:'TIẾNG ANH '+e.g)+' &nbsp; <b>MÃ ĐỀ: '+esc(e.code)+'</b><br><i>Thời gian: '+e.mins+' phút (không kể thời gian giao đề)</i></td></tr></tbody></table>',edit('headerEdit',0,'Chỉnh sửa thông tin đề'));
+         }
+         break;
+       }
+       case 'scorebox':body+='<div class="sm-scorebox"><table><tbody><tr><td><b>Điểm</b></td><td><b>Lời phê của giáo viên</b></td></tr></tbody></table></div>';break;
+       case 'endmark':body+='<div class="sm-endmark">'+esc(text)+'</div>';break;
+       case 'signbox':{
+         const cnt=L?.signBox==='3col'?3:2;
+         const titles=(L?.signTitles||['Người ra đề','Tổ trưởng chuyên môn','Ban Giám hiệu duyệt']).slice(0,cnt);
+         body+='<div class="sm-signbox"><table><tbody><tr>'+titles.map(t=>'<td><b>'+esc(t)+'</b><small>(Ký và ghi rõ họ tên)</small></td>').join('')+'</tr></tbody></table></div>';
+         break;
+       }
+       case 'answersheet':body+=sampleAnswerSheetHtml(e);break;
        case 'text':body+=para('text',text.split('\n').map(s=>'<p>'+midText(s)+'</p>').join(''),edit('midBlock',block,'Sửa bài đọc hoặc đổi cả nhóm câu'));break;
        case 'center':body+=para(kind,esc(text),block!==undefined?edit('midBlock',block,'Sửa bài đọc'):'');break;
        case 'source':body+=creditHTML(e.blocks[block]);break;
@@ -92,10 +112,10 @@ function midPaper(e,key,printing=false){
          if(key&&e.sample&&!printing&&q.origN)html+=' <span class="sm-tag-ref">Gốc: Câu '+q.origN+(q.origLetter?' ('+q.origLetter+')':'')+'</span>';
          if(!q.choices.length)html+='<div class="mt-answer">→ '+esc(q.prefix)+'<span></span></div>';
          else{
-           const cols=midColumns(q);
+           const cols=midColumns(q,e);
            html+='<div class="mt-choices col'+cols+'">'+q.choices.map((s,i)=>'<div><span'+(key&&q.answer&&q.answer===s?' class="mt-right"':'')+'><b>'+ABCD[i]+'.</b> '+esc(s)+'</span></div>').join('')+'</div>'
          }
-         body+=para('q'+(!q.standalone&&!q.q&&(q.sample||q.n<(q.junior||q.focus?16:11))&&midColumns(q)>1?' mt-inline':'')+(!q.choices.length?' mt-rewrite':''),html,edit('midQ',q.n,'Chỉnh sửa câu '+q.n));
+         body+=para('q'+(!q.standalone&&!q.q&&!L?.twoCol&&(q.sample||q.n<(q.junior||q.focus?16:11))&&midColumns(q,e)>1?' mt-inline':'')+(!q.choices.length?' mt-rewrite':''),html,edit('midQ',q.n,'Chỉnh sửa câu '+q.n));
          break
        }
        case 'ideas':body+=para('ideas','<table><tbody><tr>'+['pros','cons'].map(k=>'<td><b>'+unitHeading(e,k)+':</b>'+e.blocks[6][k].map(s=>'<p>– '+esc(s)+'</p>').join('')+'</td>').join('')+'</tr></tbody></table>',edit('midEssay',6,'Chỉnh sửa chủ đề và gợi ý'));break;
@@ -107,7 +127,29 @@ function midPaper(e,key,printing=false){
        default:body+=para(kind,esc(text),node.essay?edit('midEssay',6,'Sửa bài viết'):section!==undefined&&(e.sample||section<5)?edit('midBlock',section,'Sửa bài đọc'):'')
      }
    }
-   return '<section class="mt-page '+(e.outline||e.sample?'dc-page ':'')+'mt-page-'+(index+1)+(e.g<10?' mt-junior':e.focus?' mt-focus':'')+'"><div class="mt-body">'+body+'</div><div class="mt-foot">Trang '+(index+1)+'/'+parts.length+' - Mã đề thi '+esc(e.code)+(key?' - Giáo viên':'')+'</div></section>';
+   let pageHead='',watermark='',footHtml='',extraCls='',extraStyle='',bodyCls='mt-body';
+   if(L){
+     if(L.twoCol&&!isSpecialPage)bodyCls+=' sm-two-col';
+     if(L.watermark)watermark='<div class="sm-watermark" aria-hidden="true"><span>'+esc(L.watermark)+'</span></div>';
+     if(L.headerText||L.headerLine)pageHead='<div class="sm-page-head'+(L.headerLine?' has-line':'')+'"><span>'+esc(L.headerText||'')+'</span></div>';
+     const pNum=samplePageNumLabel(e,index+1,parts.length,key),fTxt=L.footerText||'';
+     const lineCls=L.footerLine?(L.footerLineStyle==='double'?' sm-foot-double':L.footerLineStyle==='dashed'?' sm-foot-dashed':' sm-foot-line'):'';
+     if(pNum||fTxt||L.footerLine){
+       if(fTxt&&pNum)footHtml='<div class="mt-foot sm-foot-flex'+lineCls+'"><span>'+esc(fTxt)+'</span><span>'+esc(pNum)+'</span></div>';
+       else footHtml='<div class="mt-foot sm-align-'+L.footerAlign+lineCls+'">'+esc(fTxt||pNum)+'</div>';
+     }
+     if(L.pageBorder==='single')extraCls+=' sm-border-single';
+     else if(L.pageBorder==='double')extraCls+=' sm-border-double';
+     if(L.marginPreset==='official')extraCls+=' sm-m-official';
+     else if(L.marginPreset==='wide')extraCls+=' sm-m-wide';
+     const lh=L.lineSpace==='tight'?1.12:L.lineSpace==='loose'?1.38:1.22;
+     const fs=printing?L.fontSize+'pt':(L.fontSize/12).toFixed(3)+'em';
+     const ff=L.fontFamily==='Times New Roman'?'"Times New Roman",Times,serif':L.fontFamily==='Cambria'?'Cambria,Georgia,serif':L.fontFamily+',Arial,sans-serif';
+     extraStyle=' style="font-family:'+ff+';font-size:'+fs+';line-height:'+lh+'"';
+   }else{
+     footHtml='<div class="mt-foot">Trang '+(index+1)+'/'+parts.length+' - Mã đề thi '+esc(e.code)+(key?' - Giáo viên':'')+'</div>';
+   }
+   return '<section class="mt-page '+(e.outline||e.sample?'dc-page ':'')+'mt-page-'+(index+1)+(e.g<10?' mt-junior':e.focus?' mt-focus':'')+extraCls+'"'+extraStyle+'>'+watermark+pageHead+'<div class="'+bodyCls+'">'+body+'</div>'+footHtml+'</section>';
  }).join('');
  return out;
 }
