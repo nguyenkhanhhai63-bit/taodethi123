@@ -312,7 +312,7 @@ function replacePicker(i){
 const route=()=>location.hash==='#kho-de'?'saved':location.hash==='#cau-hoi'?'bank':'builder';
 function navigate(){
  if(showOriginalSource())return;
- const page=route();$('#builder').hidden=page!=='builder';$('#library').hidden=page==='builder';
+ const page=route();$('#builder').hidden=page!=='builder';$('#library').hidden=page==='builder';if($('#builderActions'))$('#builderActions').hidden=page!=='builder';
  document.body.classList.remove('expanded');$('#fullbtn').innerHTML=icon('expand');$('#fullbtn').title='Toàn màn hình';$('#fullbtn').setAttribute('aria-label','Toàn màn hình');$('#modal').close();closeExport();
  $$('nav a').forEach((a,i)=>{let active=i===['builder','saved','bank'].indexOf(page);a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  if(page==='builder'){const grade=linkedGrade();if(location.hash==='#de-mau'&&!exam.sample){exam=readSampleDraft();answerTab=false;zoom=100}else if(grade&&(!isMid()||exam.sample||exam.g!==grade))templateMode(true,grade);render();}else if(page==='bank'){bankMode(isMid()||pendingPart!==null)}else{filter={g:0,u:0,t:-1,user:false,search:'',page:1};library()}

@@ -45,7 +45,7 @@ function useScope(us){
 }
 function scopeField(e){
  const text=e.units.length?unitList(e.units):'Chưa chọn Unit';
- return '<div class="unit-field"><div class="label">Phạm vi giữa kỳ</div><button class="unit-btn" data-do="midUnits" aria-label="Chọn Unit lớp '+e.g+'">'+icon('book')+'<span id="currentUnits" title="'+text+'">'+text+'</span>'+icon('pen')+'</button></div>'+dcButton()+'<button class="dc-launch" data-do="sample">'+icon('swap')+'Tạo đề từ file đề mẫu'+icon('plus')+'</button>';
+ return '<div class="unit-field"><div class="label">Phạm vi giữa kỳ</div><button class="unit-btn" data-do="midUnits" aria-label="Chọn Unit lớp '+e.g+'">'+icon('book')+'<span id="currentUnits" title="'+text+'">'+text+'</span>'+icon('pen')+'</button></div>';
 }
 function emptyUnitFields(){
  $('#fields').innerHTML=gradePicker(exam.g,true)+scopeField(exam)+

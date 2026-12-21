@@ -19,12 +19,15 @@ function syncTemplateSelect(){
  const select=$('#templateSelect');
  select.querySelector('option[hidden]')?.remove();
  // Label a reopened paper without offering its format for new exams.
+ let val='mid';
  if(!isMid()||oldPaper(exam)){
    const current=new Option(isMid()?'Đề THPT phiên bản trước':'Đề tùy chỉnh','current');
    current.hidden=current.disabled=true;
    select.add(current);
-   select.value='current';
- }else select.value=exam.sample?'sample':exam.outline?'outline':exam.byUnit?'scoped':'mid';
+   val='current';
+ }else val=exam.sample?'sample':exam.outline?'outline':exam.byUnit?'scoped':'mid';
+ select.value=val;
+ $$('.mode-pills [data-mode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.mode===val)));
 }
 function setupTemplate(){
  const on=isMid();
@@ -41,7 +44,13 @@ function setupTemplate(){
  $('#setup').classList.toggle('mid-controls',on);
  $('#paper').classList.toggle('mid-paper',on);
  $('#exportList').classList.toggle('mid-exports',on);
- $('#builder h1').textContent=exam.sample?'Tạo đề từ file đề mẫu':on?'Đề giữa kỳ II – Tiếng Anh '+exam.g:'Tạo đề thi tiếng Anh';
+ $('#builder h1').textContent=exam.sample?'File đề mẫu · Đảo đề & Văn phòng':on?'Giữa kỳ II · Tiếng Anh '+exam.g:'Đề tùy chỉnh · Tiếng Anh '+exam.g;
+ if($('#setupTitle'))$('#setupTitle').textContent=exam.sample?'Studio đề mẫu':'Cấu hình đề thi';
+ const badgeEl=$('#docBadge');
+ if(badgeEl){
+  badgeEl.hidden=empty||!exam.qs?.length;
+  if(!badgeEl.hidden)badgeEl.textContent=exam.qs.length+' câu · '+exam.mins+' phút · Mã '+exam.code;
+ }
  $('#exportList [data-do=docx]').hidden=on;
  $('#exportList [data-do=print]').hidden=on;
  $('#exportList label').hidden=on;
@@ -272,19 +281,19 @@ function midHandle(action,i){
  return true;
 }
 function bindMid(){
- $('#templateSelect').onchange=ev=>{
-   const mode=ev.target.value;
+ function switchMode(mode){
    if(mode==='sample'){
     exam=readSampleDraft();answerTab=false;zoom=100;
     history.replaceState(null,'','#de-mau');render(true);
-    if(!sampleValid(exam))openSampleImport(true);
     return;
    }
    if(mode==='outline'){syncTemplateSelect();openOutline();return}
    if(mode==='scoped'&&exam.outline){dcLeave();return}
    templateMode(true,exam.g,false,mode==='scoped');
-   history.replaceState(null,'',midHash(exam.g));render(true)
- };
+   history.replaceState(null,'',midHash(exam.g));render(true);
+ }
+ $('#templateSelect').onchange=ev=>switchMode(ev.target.value);
+ $$('.mode-pills [data-mode]').forEach(btn=>btn.onclick=()=>switchMode(btn.dataset.mode));
  document.addEventListener('change',ev=>{if(ev.target.id==='midLevels'){exam.levels=ev.target.checked;render()}});
  if(location.hash==='#de-mau'||get('lastMode','mid')==='sample'){exam=readSampleDraft();answerTab=false;zoom=100}
  else if(linkedGrade()||get('lastMode','mid')==='mid'||!exam)templateMode(true,linkedGrade()||lastMidGrade())

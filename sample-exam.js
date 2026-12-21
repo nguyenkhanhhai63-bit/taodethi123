@@ -1,5 +1,6 @@
 /* Sample exam import, review, shuffling (answers & questions), preview, and batch Word export. */
 const sampleDraftKey = 'sampleDraft';
+let sampleInspTab = 0;
 
 const sampleFixedChoiceRe = /^(?:all\s+(?:of\s+the\s+above|are\s+correct|three)|none\s+of\s+the\s+above|both\s+[a-d]\s+and\s+[a-d]|either\s+[a-d]\s+or\s+[a-d]|[a-d]\s+and\s+[a-d](?:\s+are\s+correct)?|tất\s+cả(?:\s+các\s+(?:đáp\s+án|phương\s+án|câu|ý)(?:\s+trên)?)?\s+đều\s+(?:đúng|sai)|cả\s+[a-d]\s+và\s+[a-d](?:\s+đều\s+đúng)?|không\s+có\s+(?:đáp\s+án|phương\s+án)\s+nào\s+đúng)\.?$/i;
 
@@ -702,18 +703,18 @@ function sampleEmptyView(e) {
  $('#preview').classList.toggle('scope-open', !has);
  if (has) return;
  $('#unitBoard').innerHTML = `
-  <div class="subject-mark">${icon('swap')} Tạo đề từ file đề mẫu &nbsp; / &nbsp; Đảo đề &amp; Văn phòng · v1.2</div>
-  <h2>Nhập file đề mẫu hoặc dùng bộ công cụ văn phòng</h2>
-  <p>Tải lên 1 hoặc nhiều tệp Word (.docx, .doc), PDF, ảnh chụp (OCR) hoặc TXT. Hệ thống giữ nguyên cấu trúc đề, đảo đáp án / câu hỏi, và hỗ trợ trọn bộ định dạng văn phòng A4.</p>
-  <div class="sm-hero-grid sm-hero-4">
-   <div class="sm-feature"><b>1. Nhập / Gộp file</b><span>Đọc Word, PDF, ảnh OCR; nhận diện đáp án tô vàng, gạch chân, tô đỏ, dấu * và bảng đáp án.</span></div>
-   <div class="sm-feature"><b>2. Đảo đề thông minh</b><span>Đảo đáp án A–D, đảo câu trong phần, tự khóa bài điền từ và “All of the above / Cả A và B”.</span></div>
-   <div class="sm-feature"><b>3. Văn phòng &amp; Trang in</b><span>Số trang, đường kẻ chân trang, Logo, Quốc hiệu, khung điểm, chữ ký duyệt đề, chia 2 cột &amp; phiếu tô.</span></div>
-   <div class="sm-feature"><b>4. Xuất đa định dạng</b><span>Xuất Word học sinh / giáo viên, in PDF, gói ZIP nhiều mã đề, Excel (.csv), Azota, Quizizz &amp; sao lưu JSON.</span></div>
+  <div class="subject-mark">${icon('swap')} Studio tạo đề từ file mẫu · v2.0</div>
+  <h2>Nhập file đề mẫu để đảo đề &amp; định dạng văn phòng</h2>
+  <p>Hỗ trợ Word (.docx, .doc), PDF, ảnh chụp (OCR) và TXT. Kéo thả nhiều file để gộp đề, đảo đáp án thông minh và trình bày chuẩn A4.</p>
+  <div class="sm-hero-grid">
+   <div class="sm-feature"><b>1. Nhập &amp; Gộp file</b><span>Nhận diện đáp án tô vàng, gạch chân, chữ đỏ, dấu * hoặc bảng đáp án cuối đề.</span></div>
+   <div class="sm-feature"><b>2. Đảo đề thông minh</b><span>Đảo đáp án A–D, đảo câu trong phần, tự khóa bài điền từ và “All of the above”.</span></div>
+   <div class="sm-feature"><b>3. Trang in &amp; Văn phòng</b><span>Số trang, đường kẻ chân trang, Logo, Quốc hiệu, khung điểm, chữ ký, 2 cột &amp; phiếu tô.</span></div>
+   <div class="sm-feature"><b>4. Công cụ &amp; Xuất đa dạng</b><span>Tìm &amp; thay thế, lọc trùng, tách đề, gói ZIP nhiều mã đề, Excel, Azota, Quizizz &amp; JSON.</span></div>
   </div>
   <div class="scope-footer">
-   <span class="unit-count">Xử lý hoàn toàn trên trình duyệt · Tệp gốc không gửi ra ngoài</span>
-   <div class="flex" style="gap:10px;flex-wrap:wrap">
+   <span class="unit-count">Xử lý 100% cục bộ trên trình duyệt · Không gửi tệp ra ngoài</span>
+   <div class="flex" style="gap:8px;flex-wrap:wrap">
     <button class="btn" data-do="sampleQuickDemo">${icon('sparkles')}Mở đề mẫu thử ngay</button>
     <button class="btn primary" data-do="sampleImport">${icon('folder')}Chọn file đề mẫu</button>
    </div>
@@ -721,47 +722,40 @@ function sampleEmptyView(e) {
 }
 
 function sampleFields(e) {
+ const has = sampleValid(e);
  const L = sampleLayout(e);
  const allPresets = [...builtInOfficePresets, ...getOfficePresets()];
- const presetOptions = '<option value="">— Chọn mẫu văn phòng nhanh —</option>' +
+ const presetOptions = '<option value="">— Chọn mẫu định dạng nhanh —</option>' +
   allPresets.map(p => '<option value="' + esc(p.id) + '"' + (L.presetId === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
- const officeBlock = `
-   <div class="field-head"><strong>Văn phòng &amp; Trang in</strong></div>
-   <select id="smPresetSelect" class="control sm-preset-sel" aria-label="Mẫu định dạng văn phòng">${presetOptions}</select>
-   <div class="sm-toggles">
-    <label class="checkline"><input id="smLayPage" type="checkbox" ${L.showPageNum ? 'checked' : ''}>Đánh số trang</label>
-    <label class="checkline"><input id="smLayFootLine" type="checkbox" ${L.footerLine ? 'checked' : ''}>Đường kẻ chân trang</label>
-    <label class="checkline"><input id="smLaySheet" type="checkbox" ${L.answerSheet ? 'checked' : ''}>Phiếu tô trắc nghiệm</label>
-   </div>
-   <div class="sm-tool-row">
-    <button class="btn sm" data-do="sampleOffice">${icon('sliders')}Trang in</button>
-    <button class="btn sm" data-do="sampleTools">${icon('pen')}Công cụ</button>
-   </div>`;
 
- if (!sampleValid(e)) {
-  $('#fields').innerHTML = `
-   <button class="dc-launch" data-do="sampleImport">${icon('folder')}Tải lên file đề mẫu${icon('plus')}</button>
-   <p class="muted sm-side-note">Chọn file Word, PDF, ảnh hoặc bấm “Mở đề mẫu thử ngay” bên cạnh để xem trước toàn bộ tính năng văn phòng.</p>
-   <div class="mid-config">${officeBlock}</div>`;
-  return;
- }
- const opts = e.sample.options;
- const mcCount = e.qs.filter(q => q.choices.length).length;
- const openCount = e.qs.length - mcCount;
- const sections = e.blocks.map((b, i) => {
-  const range = b.items.length > 1 ? b.items[0].n + '–' + b.items.at(-1).n : b.items.length ? 'Câu ' + b.items[0].n : '';
-  const name = b.title || b.heading || (b.cloze ? 'Bài điền từ' : b.text ? 'Đọc hiểu' : 'Phần ' + (i + 1));
-  return '<div class="section-entry"><button class="section-jump sm-sec-jump" data-do="jump" data-v="' + i + '" title="' + esc(name) + '"><span>' + esc(name) + '</span><small>' + esc(range) + '</small></button></div>';
- }).join('');
+ const tabsHtml = `
+  <div class="sm-insp-tabs" role="tablist">
+   <button type="button" data-do="smTab" data-v="0" aria-selected="${sampleInspTab === 0}">Đề &amp; Đảo</button>
+   <button type="button" data-do="smTab" data-v="1" aria-selected="${sampleInspTab === 1}">Trang in</button>
+   <button type="button" data-do="smTab" data-v="2" aria-selected="${sampleInspTab === 2}">Công cụ</button>
+  </div>`;
 
- $('#fields').innerHTML = `
-  <button class="dc-current" data-do="sampleImport">
-   <span>${icon('file')}${esc(e.sample.fileName || 'Đề mẫu đã nhập')}${icon('pen')}</span>
-   <strong>${e.qs.length} câu (${mcCount} trắc nghiệm${openCount ? ' · ' + openCount + ' tự luận' : ''})</strong>
-   <small>Bấm để đổi/gộp file hoặc duyệt lại đề gốc</small>
-  </button>
-  <div class="mid-config">
-   <div class="split">
+ let pane0 = '';
+ if (!has) {
+  pane0 = `
+   <button class="dc-launch" style="margin-top:0" data-do="sampleImport">${icon('folder')}Tải lên file đề mẫu${icon('plus')}</button>
+   <p class="muted sm-side-note">Chọn file Word, PDF, ảnh hoặc bấm <b>Mở đề mẫu thử ngay</b> bên cạnh để trải nghiệm toàn bộ giao diện A4.</p>`;
+ } else {
+  const opts = e.sample.options;
+  const mcCount = e.qs.filter(q => q.choices.length).length;
+  const openCount = e.qs.length - mcCount;
+  const sections = e.blocks.map((b, i) => {
+   const range = b.items.length > 1 ? b.items[0].n + '–' + b.items.at(-1).n : b.items.length ? 'Câu ' + b.items[0].n : '';
+   const name = b.title || b.heading || (b.cloze ? 'Bài điền từ' : b.text ? 'Đọc hiểu' : 'Phần ' + (i + 1));
+   return '<div class="section-entry"><button class="section-jump" data-do="jump" data-v="' + i + '" title="' + esc(name) + '"><span>' + esc(name) + '</span><small>' + esc(range) + '</small></button></div>';
+  }).join('');
+  pane0 = `
+   <button class="dc-current" style="margin-top:0" data-do="sampleImport">
+    <span>${icon('file')}${esc(e.sample.fileName || 'Đề mẫu đã nhập')}${icon('pen')}</span>
+    <strong>${e.qs.length} câu (${mcCount} trắc nghiệm${openCount ? ' · ' + openCount + ' tự luận' : ''})</strong>
+    <small>Đổi file, gộp thêm file hoặc duyệt lại</small>
+   </button>
+   <div class="split" style="margin-top:10px">
     <div><div class="label">Thời gian</div><button class="unit-btn" data-do="headerEdit">${icon('time')}<span>${e.mins} phút</span>${icon('down')}</button></div>
     <div><div class="label">Mã đề</div><button class="unit-btn" data-do="headerEdit"><span>${esc(e.code)}</span>${icon('pen')}</button></div>
    </div>
@@ -772,12 +766,73 @@ function sampleFields(e) {
     <label class="checkline"><input id="smOptQs" type="checkbox" ${opts.shuffleQuestions ? 'checked' : ''}>Đảo thứ tự câu hỏi trong từng phần</label>
     <label class="checkline"><input id="smOptFixed" type="checkbox" ${opts.keepFixedChoices ? 'checked' : ''}>Giữ cố định “All of the above / Cả A và B”</label>
    </div>
-   ${officeBlock}
-   <div class="field-head"><strong>Các phần trong đề</strong><span class="pill">${e.blocks.length} phần</span></div>
-   <div class="section-list">${sections}</div>
    <button class="remix" data-do="sampleShuffleOnly">${icon('swap')}Đảo đáp án, giữ thứ tự câu</button>
-   <button class="dc-launch sm-batch-btn" data-do="sampleBatch">${icon('download')}Tạo nhiều mã đề (.zip)${icon('plus')}</button>
-  </div>`;
+   <div class="field-head"><strong>Các phần trong đề</strong><span class="pill">${e.blocks.length} phần</span></div>
+   <div class="section-list">${sections}</div>`;
+ }
+
+ const pane1 = `
+  <div class="label">Mẫu định dạng nhanh (Preset)</div>
+  <select id="smPresetSelect" class="control sm-preset-sel" aria-label="Mẫu định dạng văn phòng">${presetOptions}</select>
+  <div class="sm-toggles" style="margin-top:10px">
+   <label class="checkline"><input id="smLayPage" type="checkbox" ${L.showPageNum ? 'checked' : ''}>Đánh số trang</label>
+   <label class="checkline"><input id="smLayFootLine" type="checkbox" ${L.footerLine ? 'checked' : ''}>Đường kẻ chân trang</label>
+   <label class="checkline"><input id="smLayScore" type="checkbox" ${L.scoreBox ? 'checked' : ''}>Khung Điểm &amp; Lời phê giáo viên</label>
+   <label class="checkline"><input id="smLaySheet" type="checkbox" ${L.answerSheet ? 'checked' : ''}>Kèm trang Phiếu tô trắc nghiệm</label>
+   <label class="checkline"><input id="smLayTwoCol" type="checkbox" ${L.twoCol ? 'checked' : ''}>Chia 2 cột trang A4 (tiết kiệm giấy)</label>
+  </div>
+  <div class="sm-mini-grid">
+   <label>Kiểu đầu đề
+    <select id="smLayHeadStyle" class="control">
+     <option value="exam" ${L.headerStyle === 'exam' ? 'selected' : ''}>Chuẩn đề thi</option>
+     <option value="official" ${L.headerStyle === 'official' ? 'selected' : ''}>Quốc hiệu VN</option>
+    </select>
+   </label>
+   <label>Đường kẻ chân trang
+    <select id="smLayLineStyle" class="control">
+     <option value="none" ${!L.footerLine ? 'selected' : ''}>Không kẻ</option>
+     <option value="single" ${L.footerLine && L.footerLineStyle === 'single' ? 'selected' : ''}>Nét liền</option>
+     <option value="double" ${L.footerLine && L.footerLineStyle === 'double' ? 'selected' : ''}>Nét đôi</option>
+     <option value="dashed" ${L.footerLine && L.footerLineStyle === 'dashed' ? 'selected' : ''}>Nét đứt</option>
+    </select>
+   </label>
+   <label>Nhãn câu hỏi
+    <select id="smLayPrefix" class="control">
+     <option value="Question" ${L.qPrefix === 'Question' ? 'selected' : ''}>Question 1:</option>
+     <option value="Câu" ${L.qPrefix === 'Câu' ? 'selected' : ''}>Câu 1:</option>
+     <option value="num" ${L.qPrefix === 'num' ? 'selected' : ''}>1.</option>
+    </select>
+   </label>
+   <label>Cỡ chữ A4
+    <select id="smLaySize" class="control">
+     <option value="11" ${L.fontSize === 11 ? 'selected' : ''}>11 pt</option>
+     <option value="12" ${L.fontSize === 12 ? 'selected' : ''}>12 pt</option>
+     <option value="13" ${L.fontSize === 13 ? 'selected' : ''}>13 pt</option>
+     <option value="14" ${L.fontSize === 14 ? 'selected' : ''}>14 pt</option>
+    </select>
+   </label>
+  </div>
+  <button class="btn sm" style="width:100%;margin-top:12px" data-do="sampleOffice">${icon('sliders')}Cài đặt đầy đủ (Logo, Chữ ký, Watermark…)</button>`;
+
+ const pane2 = `
+  <div class="sm-tool-cards">
+   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="0">${icon('search')}<div><b>Tìm &amp; Thay thế · Chuẩn hóa</b><small>Sửa hàng loạt lỗi OCR, khoảng trắng thừa, đánh lại số câu</small></div></button>
+   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="1">${icon('sliders')}<div><b>Chia thang điểm tự động</b><small>Tự tính điểm mỗi câu và ghi điểm vào tiêu đề từng phần</small></div></button>
+   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="2">${icon('list')}<div><b>Lọc câu trùng &amp; Tách đề nhỏ</b><small>Xóa câu trùng sau gộp file, tách đề lớn thành nhiều đề .zip</small></div></button>
+   <button class="sm-tool-card" data-do="sampleBatch">${icon('download')}<div><b>Tạo nhiều mã đề (.zip + Excel)</b><small>Sinh 2–20 mã đề Word học sinh, giáo viên &amp; bảng đáp án</small></div></button>
+   <button class="sm-tool-card" data-do="sampleToolsTab" data-v="3">${icon('save')}<div><b>Sao lưu &amp; Khôi phục (.json)</b><small>Xuất / nhập toàn bộ Kho đề, câu hỏi &amp; mẫu định dạng</small></div></button>
+  </div>
+  ${has ? `<div class="field-head"><strong>Xuất nhanh định dạng khác</strong></div>
+  <div class="split" style="margin-top:6px">
+   <button class="btn sm" data-do="sampleCsv">Excel</button>
+   <button class="btn sm" data-do="sampleAzota">Azota</button>
+   <button class="btn sm" data-do="sampleQuizizz">Quizizz</button>
+  </div>` : ''}`;
+
+ $('#fields').innerHTML = tabsHtml +
+  '<div data-spane="0"' + (sampleInspTab === 0 ? '' : ' hidden') + '>' + pane0 + '</div>' +
+  '<div data-spane="1"' + (sampleInspTab === 1 ? '' : ' hidden') + '>' + pane1 + '</div>' +
+  '<div data-spane="2"' + (sampleInspTab === 2 ? '' : ' hidden') + '>' + pane2 + '</div>';
 }
 
 function openSampleImport(forceFresh = false) {
@@ -1318,8 +1373,10 @@ function sampleHandle(action, i) {
    notify('Đã mở đề mẫu thử (15 câu) · Bạn có thể thử ngay các công cụ văn phòng bên trái!');
    return true;
   }
+  case 'smTab': sampleInspTab = i; sampleFields(exam); return true;
   case 'sampleOffice': sampleOfficeDialog(0); return true;
   case 'sampleTools': sampleToolsDialog(sampleValid(exam) ? 0 : 3); return true;
+  case 'sampleToolsTab': sampleToolsDialog(i); return true;
   case 'sampleBatch': sampleBatchDialog(); return true;
   case 'sampleCsv': exportSampleCsv(exam); return true;
   case 'sampleAzota': exportAzotaText(exam); return true;
@@ -1364,11 +1421,20 @@ document.addEventListener('change', ev => {
   exam.sample.options.keepFixedChoices = $('#smOptFixed').checked;
   put(sampleDraftKey, exam);
  }
- if (['smLayPage', 'smLayFootLine', 'smLaySheet'].includes(ev.target.id)) {
-  const L = sampleLayout(exam);
-  L.showPageNum = $('#smLayPage').checked;
-  L.footerLine = $('#smLayFootLine').checked;
-  L.answerSheet = $('#smLaySheet').checked;
+ if (['smLayPage', 'smLayFootLine', 'smLayScore', 'smLaySheet', 'smLayTwoCol', 'smLayHeadStyle', 'smLayLineStyle', 'smLayPrefix', 'smLaySize'].includes(ev.target.id)) {
+  const L = sampleLayout(exam), id = ev.target.id;
+  if (id === 'smLayPage') L.showPageNum = ev.target.checked;
+  else if (id === 'smLayFootLine') L.footerLine = ev.target.checked;
+  else if (id === 'smLayScore') L.scoreBox = ev.target.checked;
+  else if (id === 'smLaySheet') L.answerSheet = ev.target.checked;
+  else if (id === 'smLayTwoCol') L.twoCol = ev.target.checked;
+  else if (id === 'smLayHeadStyle') L.headerStyle = ev.target.value;
+  else if (id === 'smLayLineStyle') {
+   const st = ev.target.value;
+   L.footerLine = st !== 'none';
+   if (st !== 'none') L.footerLineStyle = st;
+  } else if (id === 'smLayPrefix') L.qPrefix = ev.target.value;
+  else if (id === 'smLaySize') L.fontSize = +ev.target.value || 12;
   exam.sample.layout = L;
   render();
  }
